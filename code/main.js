@@ -1,0 +1,276 @@
+// Millennium Puzzlebox (Smart CPU)
+// Overrides the base game's Millennium Puzzlebox relic behavior: when the
+// CPU is playing your duel (player 0), it
+//   1. prioritizes Special Summons over Normal Summons / passing, and
+//   2. when it does Normal Summon, prefers combo starters (search, draw,
+//      Special Summon enablers, Tuners with a partner in hand, ...).
+// Only the Puzzlebox decisions of player 0 are touched; the opponent CPU
+// (player 1) is unchanged. Edit SMART below to tune the behavior.
+
+// ---- Easy-edit settings -------------------------------------------------
+const SMART = {
+  enabled: true,
+  specialSummonFirst: true,   // use a Special Summon whenever one is offered
+  specialBeforeActivate: false, // false: still activate a Spell first if the CPU chose one
+  comboNormalSummon: true,    // re-pick which monster to Normal Summon by combo score
+  activateFirstScore: 200,    // activate a search/combo Spell first when it scores at least this
+  activateEmptyScore: 200,    // same threshold when you control no monsters and the opponent does
+  normalOverSetScore: 180,    // switch Set/pass -> Normal Summon when the best Normal Summon scores at least this
+  fusionPreferHand: true,     // Fusion/material picks: use same-name copies from hand before field/GY
+  extraDeckMinScore: 400,     // Link/Xyz/Synchro/Fusion only when its adjusted score reaches this...
+  extraDeckAtkJump: 600,      // ...or its ATK beats your strongest monster by at least this (lethal always counts)
+  linkPenaltyPerRating: 150,  // Link Summons consume materials: subtract this per extra Link Rating from their score
+  synchroXyzBonus: 75,        // Synchro/Xyz Summons get this score bonus (setup already invested)
+  specialScoreBonus: 0,       // flat bonus in combo scoring for Special Summons
+  debug: false,               // true: toast whenever an override fires (diagnostics)
+};
+// -------------------------------------------------------------------------
+
+const PUZZLEBOX = 'cursed_millennium_puzzlebox';
+
+const descOf = (cardData, code) => String(cardData?.get(Number(code))?.desc || '').toLowerCase();
+const atkOf = (cardData, code) => Number(cardData?.get(Number(code))?.atk || 0);
+const levelOf = (cardData, code) => Number(cardData?.get(Number(code))?.level || 0);
+const typeOf = (cardData, code) => String(cardData?.get(Number(code))?.type || '');
+
+// How good is summoning this monster right now (higher = more combo value)?
+export function comboScore(code, cardData, handCodes = []) {
+  const card = cardData?.get(Number(code));
+  if (!card) return 0;
+  const d = String(card.desc || '').toLowerCase();
+  let score = 0;
+  if (/add 1 .* from your deck to your hand|search your deck/.test(d)) score += 300;
+  if (/special summon/.test(d)) score += 200;
+  if (/draw \d|draw a card|draw cards/.test(d)) score += 120;
+  if (/ritual spell|fusion summon|synchro summon|xyz summon/.test(d)) score += 80;
+  if (/destroy|banish|return .* to (your )?hand|bounce/.test(d)) score += 60;
+  if (/send .* (from your deck|to the graveyard)/.test(d)) score += 50;
+  if (/normal or special summoned|if this card is normal summoned|when this card is normal summoned/.test(d)) score += 70;
+  if (/tuner/i.test(typeOf(cardData, code))) {
+    const lvl = levelOf(cardData, code);
+    // Tuner + a partner in hand reaching a Synchro Level (5-12) is a combo.
+    if (handCodes.some(c => { const t = lvl + levelOf(cardData, c); return t >= 5 && t <= 12; })) score += 150;
+  }
+  score += Math.min(200, Math.max(0, atkOf(cardData, code)) / 15);
+  return score;
+}
+
+// Decide whether to override the CPU's answer. Returns a response object
+// ({type, action, index}) or null to keep the original decision.
+const LOC_HAND = 2; // LOCATION_HAND in duel prompts
+
+// Material picks (e.g. Fusion Summon): swap a selected field/GY copy for a
+// same-name copy in hand, when one is among the candidates. Same name keeps
+// the material group legal; hand copies are spent first, board is preserved.
+export function preferHandMaterials(decision, promptSelects) {
+  if (!SMART.enabled || !SMART.fusionPreferHand || !Array.isArray(promptSelects) || !promptSelects.length) return null;
+  const key = Array.isArray(decision?.indicies) ? 'indicies' : Array.isArray(decision?.indices) ? 'indices' : null;
+  if (!key) return null;
+  const chosen = new Set(decision[key]);
+  const result = [...decision[key]];
+  let changed = false;
+  result.forEach((selIdx, pos) => {
+    const sel = promptSelects[selIdx];
+    if (!sel || sel.location === LOC_HAND) return;
+    const alt = promptSelects.findIndex((c, i) => !chosen.has(i) && i !== selIdx && c.code === sel.code && c.location === LOC_HAND);
+    if (alt >= 0) { chosen.delete(selIdx); chosen.add(alt); result[pos] = alt; changed = true; }
+  });
+  return changed ? {...decision, [key]: result} : null;
+}
+
+export function smartDecision(decision, choices, cardData, handCodes = [], field = {own: 0, enemy: 0}, promptSelects = []) {
+  if (!SMART.enabled) return null;
+  const materialSwap = preferHandMaterials(decision, promptSelects);
+  if (materialSwap) return materialSwap;
+  if (!Array.isArray(choices) || !choices.length) return null;
+  const label = e => String(e?.label || '');
+  const specials = choices.filter(e => label(e).startsWith('Special summon'));
+  const normals = choices.filter(e => label(e).startsWith('Summon ·'));
+  const activates = choices.filter(e => label(e).startsWith('Activate'));
+  const chosenEntry = choices.find(e => e.response && decision
+    && e.response.type === decision.type && e.response.action === decision.action && e.response.index === decision.index);
+
+  // 0) Activate a combo Spell first (search / draw / Special Summon enabler),
+  //    especially with an empty field against enemy monsters — e.g. Elegant
+  //    Tri-Mirror with no monsters out. Skipped if the CPU already chose Activate.
+  if (activates.length && chosenEntry && !label(chosenEntry).startsWith('Activate')) {
+    const best = activates.reduce((a, b) =>
+      comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+    const threshold = field.own === 0 && field.enemy > 0 ? SMART.activateEmptyScore : SMART.activateFirstScore;
+    if (comboScore(best.code, cardData, handCodes) >= threshold) return {...best.response};
+  }
+
+  // 1) Special Summon first (unless the CPU chose to activate a card first).
+  //    Main Deck Special Summons always qualify; Extra Deck Summons (Link /
+  //    Xyz / Synchro / Fusion) only when they actually gain advantage —
+  //    combo score, lethal, or a real ATK jump over your strongest monster.
+  const isExtraDeck = code => /link|xyz|synchro|fusion/i.test(typeOf(cardData, code));
+  // Adjusted Extra Deck score: Links pay for their materials, Synchro/Xyz
+  // (setup already invested) get a bonus — so the CPU takes the Synchro
+  // route over a mindless Link when both are offered.
+  const adjScore = code => {
+    let s = comboScore(code, cardData, handCodes);
+    const t = typeOf(cardData, code);
+    if (/link/i.test(t)) s -= Math.max(0, levelOf(cardData, code) - 1) * SMART.linkPenaltyPerRating;
+    else if (/synchro|xyz/i.test(t)) s += SMART.synchroXyzBonus;
+    return s;
+  };
+  const extraWorth = code => {
+    // No second copy of an Extra Deck monster already on the field, unless
+    // it is exceptional (very high adjusted score) or lethal on its own.
+    if ((field.ownCodes || []).includes(Number(code))
+      && adjScore(code) < 600 && atkOf(cardData, code) < (field.enemyLp || Infinity)) return false;
+    if (adjScore(code) >= SMART.extraDeckMinScore) return true;
+    const atk = atkOf(cardData, code);
+    const ownAtks = (field.ownCodes || []).map(c => atkOf(cardData, c)).filter(v => v > 0);
+    const strongest = ownAtks.length ? Math.max(...ownAtks) : 0;
+    // Materials are consumed, so credit at most the remaining field ATK.
+    if (field.enemyLp > 0 && atk + ownAtks.reduce((s, v) => s + v, 0) - strongest >= field.enemyLp) return true;
+    return atk >= strongest + SMART.extraDeckAtkJump;
+  };
+  let chosenBadExtra = false;
+  if (SMART.specialSummonFirst && specials.length) {
+    const choseActivate = chosenEntry && label(chosenEntry).startsWith('Activate');
+    const mainSpecials = specials.filter(e => !isExtraDeck(e.code));
+    const extraSpecials = specials.filter(e => isExtraDeck(e.code));
+    const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => extraWorth(e.code, cardData, handCodes, field));
+    if (pool.length && (!choseActivate || SMART.specialBeforeActivate)) {
+      const scoreOf = e => (mainSpecials.length ? comboScore(e.code, cardData, handCodes) : adjScore(e.code)) + SMART.specialScoreBonus;
+      const best = pool.reduce((a, b) => scoreOf(b) > scoreOf(a) ? b : a);
+      if (!chosenEntry || best.response !== chosenEntry.response) return {...best.response};
+      return null;
+    }
+    // CPU chose a not-worthwhile Extra Deck summon: undo it below.
+    chosenBadExtra = !!chosenEntry && extraSpecials.includes(chosenEntry);
+  }
+
+  // 1b) CPU chose a not-worthwhile Link/Xyz/Synchro/Fusion: keep the board
+  //     instead — Normal Summon the best available monster, else go to Battle.
+  if (chosenBadExtra) {
+    if (normals.length) {
+      const best = normals.reduce((a, b) =>
+        comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+      return {...best.response};
+    }
+    const battle = choices.find(e => label(e).startsWith('Enter battle phase'));
+    if (battle) return {...battle.response};
+    const end = choices.find(e => label(e).startsWith('End turn'));
+    if (end) return {...end.response};
+  }
+
+  // 2) Combo Normal Summon: re-pick among the offered Normal Summons.
+  if (SMART.comboNormalSummon && normals.length > 1 && chosenEntry && label(chosenEntry).startsWith('Summon ·')) {
+    const best = normals.reduce((a, b) =>
+      comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+    if (best.response !== chosenEntry.response
+      && comboScore(best.code, cardData, handCodes) <= comboScore(chosenEntry.code, cardData, handCodes)) return null;
+    return {...best.response};
+  }
+
+  // 3) Don't Set/pass while a combo Normal Summon is available: if the CPU
+  //    chose to Set a monster (or enter Battle/End Phase) but a Normal Summon
+  //    scores at/above the threshold, summon that combo piece instead.
+  if (SMART.comboNormalSummon && normals.length && chosenEntry) {
+    const l = label(chosenEntry);
+    if (l.startsWith('Set ·') || l.startsWith('Enter battle phase') || l.startsWith('End turn')) {
+      const best = normals.reduce((a, b) =>
+        comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+      if (comboScore(best.code, cardData, handCodes) >= SMART.normalOverSetScore) return {...best.response};
+    }
+  }
+  return null;
+}
+
+// Resolve the game's duel chunk (like other mods do) and return MobileDuel.
+async function loadMobileDuel() {
+  const fromChunk = async chunkUrl => {
+    const [source, live] = await Promise.all([
+      fetch(chunkUrl).then(r => r.text()),
+      import(chunkUrl)
+    ]);
+    const tail = source.slice(source.lastIndexOf('export{') + 7).split('}')[0];
+    for (const part of tail.split(',')) {
+      const [key, alias = key] = part.trim().split(/\s+as\s+/);
+      if (key === 'MobileDuel' && live[alias]) return live[alias];
+    }
+    return live.MobileDuel || null;
+  };
+  try {
+    const scriptSrc = [...document.scripts].map(s => s.src).filter(Boolean);
+    const entries = [...new Set([
+      scriptSrc.find(s => /\/mobile\.js$/.test(s.split(/[?#]/)[0])),
+      new URL('mobile.js', document.baseURI).href
+    ].filter(Boolean))];
+    for (const entryUrl of entries) {
+      const entry = await fetch(entryUrl).then(r => r.text()).catch(() => '');
+      const files = [...entry.matchAll(/\.\/(client-duel-[\w-]+\.js)/g)].map(m => m[1]);
+      for (const file of [...new Set(files)]) {
+        try {
+          const duelClass = await fromChunk(new URL(file, document.baseURI).href);
+          if (duelClass?.prototype?.auto) return duelClass;
+        } catch {}
+      }
+    }
+  } catch {}
+  try {
+    const direct = await import(new URL('duel.js', document.baseURI).href);
+    if (direct?.MobileDuel?.prototype?.auto) return direct.MobileDuel;
+  } catch {}
+  return null;
+}
+
+export default async function main(api) {
+  const MobileDuel = await loadMobileDuel().catch(() => null);
+  if (!MobileDuel?.prototype?.auto || MobileDuel.prototype.auto.__smartPuzzlebox) return;
+  const originalAuto = MobileDuel.prototype.auto;
+
+  const puzzleboxActive = () => {
+    try {
+      const run = api.state?.()?.run;
+      return !!run && run.challenge_level !== -1 && (run.artifacts || []).includes(PUZZLEBOX);
+    } catch { return false; }
+  };
+  const cardData = () => {
+    try {
+      const map = new Map();
+      for (const c of api.content?.()?.cards || []) map.set(Number(c.id), c);
+      return map;
+    } catch { return new Map(); }
+  };
+
+  MobileDuel.prototype.auto = function (m = this.pending) {
+    const decision = originalAuto.call(this, m);
+    try {
+      if (!m || m.player !== 0 || !puzzleboxActive()) return decision;
+      const promptSelects = m.selects || m.select_cards || m.cards || [];
+      const isIdle = Array.isArray(m.summons) || Array.isArray(m.special_summons);
+      const isMaterialPick = Array.isArray(decision?.indicies) || Array.isArray(decision?.indices);
+      // Idle-command prompts (summons) and material picks (Fusion etc.).
+      if (!isIdle && !isMaterialPick) return decision;
+      const choices = this.choices?.(m);
+      if (!choices?.length && !isMaterialPick) return decision;
+      let handCodes = [];
+      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0};
+      try {
+        const snap = this.snapshot?.();
+        handCodes = (snap?.players?.[0]?.hand || []).map(c => c?.code).filter(Boolean);
+        const ownMons = (snap?.players?.[0]?.monsters || []).filter(Boolean);
+        const enemyMons = (snap?.players?.[1]?.monsters || []).filter(Boolean);
+        field = {
+          own: ownMons.length,
+          enemy: enemyMons.length,
+          ownCodes: ownMons.map(c => c?.code).filter(Boolean),
+          enemyCodes: enemyMons.map(c => c?.code).filter(Boolean),
+          enemyLp: Number(snap?.lp?.[1] || 0),
+        };
+      } catch {}
+      const smart = smartDecision(decision, choices, cardData(), handCodes, field, promptSelects);
+      if (smart && SMART.debug) {
+        try { api.toast('Puzzlebox Smart: override'); } catch {}
+      }
+      return smart || decision;
+    } catch { return decision; }
+  };
+  MobileDuel.prototype.auto.__smartPuzzlebox = true;
+  if (SMART.debug) { try { api.toast('Puzzlebox Smart: loaded'); } catch {} }
+}

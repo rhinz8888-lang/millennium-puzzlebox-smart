@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "id": "millennium-puzzlebox-smart",
+  "name": "Millennium Puzzlebox (Smart CPU)",
+  "version": "1.06",
+  "author": "rhinz8888-lang",
+  "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
+  "separateSave": false,
+  "requires": [],
+  "loadAfter": [],
+  "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
+  "changelog": [
+    {
+      "version": "1.06",
+      "date": "2027-01-01",
+      "notes": [
+        "No duplicate Extra Deck monsters: a second copy of a Link/Xyz/Synchro/Fusion already on your field is suppressed (unless exceptional score or lethal on its own).",
+        "debug: true now also toasts 'Puzzlebox Smart: loaded' when the patch is applied."
+      ]
+    },
+    {
+      "version": "1.05",
+      "date": "2027-01-01",
+      "notes": [
+        "Activate-first threshold lowered to 200 in all field states, so combo Spells like Elegant Egotist are actually played.",
+        "Extra Deck Summons scored by advantage: Links pay a material penalty per Rating, Synchro/Xyz get a bonus; not-worthwhile Links are suppressed in favor of Normal Summoning or attacking."
+      ]
+    },
+    {
+      "version": "1.03",
+      "notes": [
+        "Fusion (and other) material picks spend same-name copies from the hand before field/GY copies."
+      ]
+    },
+    {
+      "version": "1.02",
+      "notes": [
+        "Activate-first: combo Spells (search/draw/Special Summon enablers) are activated before Summoning/passing, with a lower threshold when your field is empty and the opponent's is not."
+      ]
+    },
+    {
+      "version": "1.01",
+      "notes": [
+        "Set/pass override: if the CPU chose to Set or pass while a combo Normal Summon was available, it Normal Summons that combo piece instead."
+      ]
+    },
+    {
+      "version": "1.00",
+      "notes": [
+        "Initial release: Puzzlebox CPU prioritizes Special Summons and picks Normal Summons by combo score."
+      ]
+    }
+  ]
+}

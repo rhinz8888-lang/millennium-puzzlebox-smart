@@ -1,0 +1,29 @@
+Millennium Puzzlebox (Smart CPU)
+================================
+
+Overrides the base game's Millennium Puzzlebox relic
+(cursed_millennium_puzzlebox): while the CPU is playing your duel
+(player 0) and the Puzzlebox relic is active, it
+
+  0. activates a combo Spell first when it scores high (search/draw/
+     Special Summon enabler) -- threshold drops when your field is empty
+     and the opponent's is not,
+  1. prioritizes Special Summons when one is offered (unless it chose to
+     activate a Spell/Trap first),
+  2. picks Normal Summons by combo score (search/draw/Special Summon
+     enablers, Tuners with a Synchro partner in hand, disruption, ATK), and
+  3. overrides Set/pass decisions to Normal Summon a combo piece whose
+     score is at least normalOverSetScore (default 180), and
+  4. for Fusion (and other) material picks, spends same-name copies from
+     the hand before field/GY copies (fusionPreferHand), and
+  5. only makes Link/Xyz/Synchro/Fusion Summons that actually gain
+     advantage (combo score, lethal, or a real ATK jump) -- otherwise it
+     keeps its board and Normal Summons / attacks instead.
+See CHANGELOG.md for version history (current: 1.06).
+
+The opponent CPU (player 1) is unchanged. No save data of its own.
+
+Easy edits: the SMART settings block at the top of code/main.js
+(enabled, specialSummonFirst, specialBeforeActivate, comboNormalSummon).
+Rezip after editing with rezip-millennium-puzzlebox-smart.bat, then
+reinstall the zip from the Mods menu.

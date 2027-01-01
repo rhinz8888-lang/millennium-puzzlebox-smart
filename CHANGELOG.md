@@ -1,0 +1,52 @@
+# Millennium Puzzlebox (Smart CPU) — Changelog
+
+## 1.06
+- No duplicate Extra Deck monsters: a Link/Xyz/Synchro/Fusion whose copy
+  is already on your field is suppressed (unless its adjusted score is
+  exceptional, >= 600, or it is lethal on its own). Previously a second
+  Harpie Conductor could be Link Summoned over the first because the
+  lethal check credited its ATK on top of the board it consumed.
+- `debug: true` now also toasts "Puzzlebox Smart: loaded" when the patch
+  is applied, for diagnosing load failures.
+
+## 1.05
+- Activate-first threshold lowered to 200 for all field states, so combo
+  Spells like Elegant Egotist are actually played (previously only fired
+  with an empty field; a score-200 search/Special Summon Spell was skipped
+  whenever a monster was already out).
+- Extra Deck Summons are scored by advantage, not by type: Links pay a
+  material penalty per Rating (`linkPenaltyPerRating`), Synchro/Xyz get a
+  bonus (`synchroXyzBonus`), and the worth threshold rises to
+  `extraDeckMinScore` 400. The CPU now takes the Synchro route over a
+  mindless Link (e.g. Harpie Conductor) when both are available, and
+  suppresses not-worthwhile Links in favor of Normal Summoning/attacking.
+
+## 1.04
+- Extra Deck Summons (Link / Xyz / Synchro / Fusion) are no longer made
+  mindlessly: they are only chosen when they gain advantage — combo score
+  at least `extraDeckMinScore` (250), lethal damage, or an ATK jump of at
+  least `extraDeckAtkJump` (600) over your strongest monster.
+- If the CPU chose a not-worthwhile Extra Deck monster, it now keeps its
+  board instead: Normal Summons the best combo available, or enters the
+  Battle Phase to attack with what it already has.
+
+## 1.03
+- Fusion (and other) material picks spend same-name copies from the hand
+  before field/GY copies (`fusionPreferHand`), preserving the board.
+
+## 1.02
+- Activate-first: combo Spells (search/draw/Special Summon enablers) are
+  activated before Summoning/passing, with a lower threshold
+  (`activateEmptyScore` 200) when your field is empty and the opponent's
+  is not — e.g. Elegant Tri-Mirror instead of ending the turn.
+
+## 1.01
+- Set/pass override: if the CPU chose to Set a monster or pass while a
+  combo Normal Summon was available (score at least
+  `normalOverSetScore`, 180), it Normal Summons that combo piece instead.
+
+## 1.00
+- Initial release. Overrides the Millennium Puzzlebox relic
+  (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
+  Summons when offered, and re-picks Normal Summons by combo score
+  (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
