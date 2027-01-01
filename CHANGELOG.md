@@ -1,5 +1,13 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.11
+- Special Summon selection now ranks by cost: free Special Summons
+  (condition-only, no card returned/discarded/Tributed — e.g. Harpie
+  Oracle, Harpie Lady - Elegant Egotist, Elegant Egotist Spell) always
+  go before costly ones (e.g. Harpie Lady - Alluring Dance returning
+  your monster to hand), regardless of raw combo score. Costly specials
+  are still used when no free special is available.
+
 ## 1.10
 - Field Spell activation gating: a Field Spell with a mandatory
   destroy-on-Summon effect (e.g. Harpies' Hunting Ground) is no longer

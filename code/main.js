@@ -232,6 +232,17 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     else if (/synchro|xyz/i.test(t)) s += SMART.synchroXyzBonus;
     return s;
   };
+  // A Special Summon that costs you a card (return your monster to hand/Deck,
+  // discard, Tribute, pay LP) ranks below every free Special Summon
+  // (condition-only, e.g. Harpie Oracle / Harpie Lady - Elegant Egotist),
+  // regardless of raw combo score.
+  const hasSummonCost = code => {
+    const d = descOf(cardData, code);
+    if (!/special summon/.test(d)) return false;
+    return /(discard|tribute|pay \d+ [^.]*?life points)[^.]*special summon/.test(d)
+      || /return (it|that|the targeted|1 [^.]*?you control) [^.]*?(to the hand|to your hand|to the extra deck|into the deck)/.test(d)
+      || /return it to/.test(d);
+  };
   const extraWorth = code => {
     // No second copy of an Extra Deck monster already on the field, unless
     // it is exceptional (very high adjusted score) or lethal on its own.
@@ -252,7 +263,8 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     const extraSpecials = specials.filter(e => isExtraDeck(e.code));
     const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => extraWorth(e.code, cardData, handCodes, field));
     if (pool.length && (!choseActivate || SMART.specialBeforeActivate)) {
-      const scoreOf = e => (mainSpecials.length ? comboScore(e.code, cardData, handCodes) : adjScore(e.code)) + SMART.specialScoreBonus;
+      const scoreOf = e => (mainSpecials.length ? comboScore(e.code, cardData, handCodes) : adjScore(e.code))
+        + SMART.specialScoreBonus - (hasSummonCost(e.code) ? 10000 : 0);
       const best = pool.reduce((a, b) => scoreOf(b) > scoreOf(a) ? b : a);
       if (!chosenEntry || best.response !== chosenEntry.response) return {...best.response};
       return null;
