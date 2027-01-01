@@ -29,6 +29,7 @@ const SMART = {
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
+const MOD_VERSION = '1.14'; // keep in sync with mod.json
 
 const descOf = (cardData, code) => String(cardData?.get(Number(code))?.desc || '').toLowerCase();
 const atkOf = (cardData, code) => Number(cardData?.get(Number(code))?.atk || 0);
@@ -469,6 +470,14 @@ export default async function main(api) {
   };
   MobileDuel.prototype.auto.__smartPuzzlebox = true;
   if (SMART.debug) { try { api.toast('Puzzlebox Smart: loaded'); } catch {} }
+  // One-time-per-version popup: seeing it proves the mod is trusted and running.
+  try {
+    const key = `millennium-puzzlebox-smart-seen-${MOD_VERSION}`;
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, '1');
+      api.dialog?.('Millennium Puzzlebox Smart', `<p><b>v${MOD_VERSION} is installed, trusted and running.</b></p><p>While the Millennium Puzzlebox relic is active, the CPU will play your duel smarter: free Special Summons first, combo Spells before Tribute Summons, Enabler-first Normal Summons, Synchro over mindless Links, and no wasted duplicate Field Spells.</p><p>If you ever update and this popup does not appear, click <b>Trust</b> for this mod in the Mods menu — untrusted code does not run.</p>`);
+    }
+  } catch {}
   return true;
   };
   await ensurePatched();

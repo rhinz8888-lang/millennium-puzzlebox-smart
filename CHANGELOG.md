@@ -1,5 +1,11 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.14
+- Trust/install popup: on first load of each version, a dialog confirms
+  the mod is installed, trusted and running (once per version, tracked
+  in localStorage). Untrusted installs never reach this code, so seeing
+  the popup proves the Trust step is done.
+
 ## 1.13
 - Enabler-first Normal Summons: a monster that satisfies a hand card's
   free Special Summon condition (Level + archetype, Attribute, or named
