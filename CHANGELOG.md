@@ -1,5 +1,14 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.12
+- Activate-first upgrade: if the CPU chose a weak activation, switch to a
+  far better combo Spell (best score at least chosen score + 200) — e.g.
+  Elegant Tri-Mirror instead of a vanilla Equip, with no monsters out
+  against enemy monsters.
+- Patch loading retries on the game's `ready` event, and shows a failure
+  toast ("FAILED to load duel engine — reinstall and Trust") if the duel
+  chunk cannot be resolved, instead of failing silently.
+
 ## 1.11
 - Special Summon selection now ranks by cost: free Special Summons
   (condition-only, no card returned/discarded/Tributed — e.g. Harpie

@@ -207,14 +207,21 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   //    Tri-Mirror with no monsters out. Skipped only if the CPU already chose
   //    a (non-duplicate) Activate; does not require matching the chosen entry.
   const activateCandidates = activates.filter(e => !dupField(e) && !selfPopRisk(e));
-  if (activateCandidates.length && !(chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenBadFieldActivate)) {
+  if (activateCandidates.length) {
     const best = activateCandidates.reduce((a, b) =>
       comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+    const bestScore = comboScore(best.code, cardData, handCodes);
     const tributeSummonChosen = chosenEntry && label(chosenEntry).startsWith('Summon ·')
       && levelOf(cardData, chosenEntry.code) >= 5;
     const threshold = tributeSummonChosen ? SMART.activateTributeScore
       : field.own === 0 && field.enemy > 0 ? SMART.activateEmptyScore : SMART.activateFirstScore;
-    if (comboScore(best.code, cardData, handCodes) >= threshold) return {...best.response};
+    const chosenIsActivate = chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenBadFieldActivate;
+    // Fire when the best Spell clears the bar — unless the CPU already chose
+    // an Activate, in which case only switch when ours is far better (+200).
+    if (bestScore >= threshold
+      && (!chosenIsActivate || bestScore >= comboScore(chosenEntry.code, cardData, handCodes) + 200)) {
+      return {...best.response};
+    }
   }
 
   // 1) Special Summon first (unless the CPU chose to activate a card first).
@@ -363,8 +370,16 @@ async function loadMobileDuel() {
 }
 
 export default async function main(api) {
+  let warnedFailure = false;
+  const ensurePatched = async () => {
   const MobileDuel = await loadMobileDuel().catch(() => null);
-  if (!MobileDuel?.prototype?.auto || MobileDuel.prototype.auto.__smartPuzzlebox) return;
+  if (!MobileDuel?.prototype?.auto || MobileDuel.prototype.auto.__smartPuzzlebox) {
+    if (!MobileDuel?.prototype?.auto && !warnedFailure) {
+      warnedFailure = true;
+      try { api.toast('Puzzlebox Smart: FAILED to load duel engine — reinstall and Trust this mod in the Mods menu'); } catch {}
+    }
+    return !!MobileDuel?.prototype?.auto;
+  }
   const originalAuto = MobileDuel.prototype.auto;
 
   const puzzleboxActive = () => {
@@ -427,4 +442,8 @@ export default async function main(api) {
   };
   MobileDuel.prototype.auto.__smartPuzzlebox = true;
   if (SMART.debug) { try { api.toast('Puzzlebox Smart: loaded'); } catch {} }
+  return true;
+  };
+  await ensurePatched();
+  try { api.on?.('ready', () => { void ensurePatched(); }); } catch {}
 }
