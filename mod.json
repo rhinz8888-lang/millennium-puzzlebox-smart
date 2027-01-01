@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.08",
+  "version": "1.10",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,21 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.10",
+      "date": "2027-01-01",
+      "notes": [
+        "Field Spells are only (re)activated when they were bounced back to hand, or when they cannot pop themselves: activation is suppressed while a Harpie Lady/Sisters Summon is pending and there is no worthwhile pop target (opponent Spell/Trap or your own floater)."
+      ]
+    },
+    {
+      "version": "1.09",
+      "date": "2027-01-01",
+      "notes": [
+        "Chain prompts are now handled: strong bounce/removal Traps (e.g. Amazoness Dramatic Rescue) are activated instead of passing.",
+        "Forced self-destroy picks (e.g. Harpies' Hunting Ground) now choose the Spell/Trap with the best destruction float (e.g. Harpie Lady Elegance) instead of wasting a dead card."
+      ]
+    },
     {
       "version": "1.08",
       "date": "2027-01-01",

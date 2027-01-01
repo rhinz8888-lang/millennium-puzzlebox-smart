@@ -1,5 +1,25 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.10
+- Field Spell activation gating: a Field Spell with a mandatory
+  destroy-on-Summon effect (e.g. Harpies' Hunting Ground) is no longer
+  activated while a Harpie Lady/Sisters Summon is pending and there is
+  nothing worth popping — previously it would pop itself or another own
+  Spell. It is allowed when the copy was bounced back to hand (tracked
+  per duel), when an opponent Spell/Trap is a valid pop target, or when
+  your own floater Spell/Trap (e.g. Harpie Lady Elegance) is the target.
+
+## 1.09
+- Chain-window activations are now considered: when the CPU would pass
+  on chaining, a strong bounce/removal Trap (score at least the activate
+  threshold, e.g. Amazoness Dramatic Rescue bouncing an opponent monster
+  while Special Summoning) is activated instead.
+- Forced self-destroy selections (e.g. Harpies' Hunting Ground must
+  destroy 1 of your Spells) now pick the Spell/Trap with the best
+  destruction float (e.g. Harpie Lady Elegance, which searches when
+  destroyed) instead of a dead card. Opponent-card destroy prompts are
+  untouched.
+
 ## 1.08
 - Activate-first is now robust when the CPU's chosen response does not
   match any listed choice (previously the rule was skipped entirely).

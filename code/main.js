@@ -121,10 +121,54 @@ export function preferHandMaterials(decision, promptSelects, cardData = new Map(
   return null;
 }
 
+const LOC_SZONE = 8; // LOCATION_SZONE in duel prompts
+
+// Value of a card being destroyed (float/search effects on destruction).
+export function floatScore(code, cardData) {
+  const d = descOf(cardData, code);
+  if (!/destroyed by/.test(d)) return 0;
+  let s = 100;
+  if (/add 1 .* from your deck|search|special summon/.test(d)) s += 300;
+  return s;
+}
+
+// Forced self-destroy picks (e.g. Harpies' Hunting Ground must destroy 1 of
+// your Spells): choose the Spell/Trap with the best destruction float
+// (e.g. Harpie Lady Elegance searches when destroyed) instead of wasting a
+// dead card. Only applies when every selected card is your own Spell/Trap.
+export function preferFloaterDestroy(decision, promptSelects, cardData) {
+  if (!SMART.enabled || !Array.isArray(promptSelects) || !promptSelects.length) return null;
+  const key = Array.isArray(decision?.indicies) ? 'indicies' : Array.isArray(decision?.indices) ? 'indices' : null;
+  if (!key || !decision[key].length) return null;
+  const ownSz = c => c && c.location === LOC_SZONE && c.controller !== 1;
+  if (!decision[key].every(i => ownSz(promptSelects[i]))) return null;
+  const taken = new Set(decision[key]);
+  const result = [...decision[key]];
+  let changed = false;
+  for (;;) {
+    let worstPos = -1, worstScore = Infinity;
+    result.forEach((idx, pos) => {
+      const s = floatScore(promptSelects[idx].code, cardData);
+      if (s < worstScore) { worstScore = s; worstPos = pos; }
+    });
+    let bestIdx = -1, bestScore = worstScore;
+    promptSelects.forEach((c, i) => {
+      if (taken.has(i) || !ownSz(c)) return;
+      const s = floatScore(c.code, cardData);
+      if (s > bestScore) { bestScore = s; bestIdx = i; }
+    });
+    if (bestIdx < 0) break;
+    taken.delete(result[worstPos]); taken.add(bestIdx); result[worstPos] = bestIdx; changed = true;
+  }
+  return changed ? {...decision, [key]: result} : null;
+}
+
 export function smartDecision(decision, choices, cardData, handCodes = [], field = {own: 0, enemy: 0}, promptSelects = []) {
   if (!SMART.enabled) return null;
   const materialSwap = preferHandMaterials(decision, promptSelects, cardData);
   if (materialSwap) return materialSwap;
+  const floaterSwap = preferFloaterDestroy(decision, promptSelects, cardData);
+  if (floaterSwap) return floaterSwap;
   if (!Array.isArray(choices) || !choices.length) return null;
   const label = e => String(e?.label || '');
   const specials = choices.filter(e => label(e).startsWith('Special summon'));
@@ -141,12 +185,29 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   const dupField = e => !!e && isFieldSpell(e.code) && (field.activeSpellCodes || []).includes(Number(e.code));
   const chosenIsDupField = !!chosenEntry && label(chosenEntry).startsWith('Activate') && dupField(chosenEntry);
 
+  // Field Spells whose effect destroys a Spell/Trap when a monster is Summoned
+  // (e.g. Harpies' Hunting Ground on Harpie Lady/Sisters Summon) must not be
+  // activated while such a Summon is still pending and there is nothing worth
+  // popping — otherwise it pops itself/your own spells (see floater rule).
+  // Exceptions: it was already active this duel and bounced back to hand, or
+  // there is a good pop target (opponent's Spell/Trap, or your own floater).
+  const nameOf = code => String(cardData?.get(Number(code))?.name || '');
+  const pendingHarpieLadySummon = [...normals, ...specials].some(e => /harpie lady/i.test(nameOf(e.code)));
+  const hasPopTarget = (field.enemySpellCodes || []).length > 0
+    || (field.activeSpellCodes || []).some(c => floatScore(c, cardData) > 0);
+  const selfPopRisk = e => !!e && isFieldSpell(e.code)
+    && /destroy/i.test(descOf(cardData, e.code)) && /summon/i.test(descOf(cardData, e.code))
+    && pendingHarpieLadySummon && !hasPopTarget
+    && !(field.seenFieldSpellCodes || []).includes(Number(e.code));
+  const chosenSelfPop = !!chosenEntry && label(chosenEntry).startsWith('Activate') && selfPopRisk(chosenEntry);
+  const chosenBadFieldActivate = chosenIsDupField || chosenSelfPop;
+
   // 0) Activate a combo Spell first (search / draw / Special Summon enabler),
   //    especially with an empty field against enemy monsters — e.g. Elegant
   //    Tri-Mirror with no monsters out. Skipped only if the CPU already chose
   //    a (non-duplicate) Activate; does not require matching the chosen entry.
-  const activateCandidates = activates.filter(e => !dupField(e));
-  if (activateCandidates.length && !(chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenIsDupField)) {
+  const activateCandidates = activates.filter(e => !dupField(e) && !selfPopRisk(e));
+  if (activateCandidates.length && !(chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenBadFieldActivate)) {
     const best = activateCandidates.reduce((a, b) =>
       comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
     const tributeSummonChosen = chosenEntry && label(chosenEntry).startsWith('Summon ·')
@@ -186,7 +247,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   };
   let chosenBadExtra = false;
   if (SMART.specialSummonFirst && specials.length) {
-    const choseActivate = chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenIsDupField;
+    const choseActivate = chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenBadFieldActivate;
     const mainSpecials = specials.filter(e => !isExtraDeck(e.code));
     const extraSpecials = specials.filter(e => isExtraDeck(e.code));
     const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => extraWorth(e.code, cardData, handCodes, field));
@@ -200,9 +261,9 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     chosenBadExtra = !!chosenEntry && extraSpecials.includes(chosenEntry);
   }
 
-  // 1a) CPU chose to (re)activate a Field Spell that is already face-up:
+  // 1a) CPU chose to (re)activate a duplicate/self-popping Field Spell:
   //     don't waste it — Normal Summon instead, else go to Battle.
-  if (chosenIsDupField) {
+  if (chosenBadFieldActivate) {
     if (normals.length) {
       const best = normals.reduce((a, b) =>
         comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
@@ -308,6 +369,7 @@ export default async function main(api) {
     } catch { return new Map(); }
   };
 
+  const seenFieldSpells = new Set(); // Field Spell codes seen face-up earlier this duel (bounced-back detection)
   MobileDuel.prototype.auto = function (m = this.pending) {
     const decision = originalAuto.call(this, m);
     try {
@@ -316,25 +378,32 @@ export default async function main(api) {
       const isIdle = Array.isArray(m.summons) || Array.isArray(m.special_summons);
       const isMaterialPick = Array.isArray(decision?.indicies) || Array.isArray(decision?.indices)
         || (promptSelects.length > 0 && Number.isInteger(decision?.index));
-      // Idle-command prompts (summons) and material picks (Fusion etc.).
-      if (!isIdle && !isMaterialPick) return decision;
       const choices = this.choices?.(m);
+      const hasActivateChoice = choices?.some(e => String(e?.label || '').startsWith('Activate'));
+      // Idle prompts, material picks, and chain prompts with an activation
+      // available (e.g. Amazoness Dramatic Rescue bouncing a monster).
+      if (!isIdle && !isMaterialPick && !hasActivateChoice) return decision;
       if (!choices?.length && !isMaterialPick) return decision;
       let handCodes = [];
-      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0, activeSpellCodes: []};
+      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0, activeSpellCodes: [], enemySpellCodes: [], seenFieldSpellCodes: []};
       try {
         const snap = this.snapshot?.();
         handCodes = (snap?.players?.[0]?.hand || []).map(c => c?.code).filter(Boolean);
         const ownMons = (snap?.players?.[0]?.monsters || []).filter(Boolean);
         const enemyMons = (snap?.players?.[1]?.monsters || []).filter(Boolean);
-        const ownSpells = (snap?.players?.[0]?.spells || []).filter(c => c?.code && (c.position & 5));
+        const faceUpCodes = spells => (spells || []).filter(c => c?.code && (c.position & 5)).map(c => Number(c.code));
+        const ownSpells = faceUpCodes(snap?.players?.[0]?.spells);
+        const enemySpells = faceUpCodes(snap?.players?.[1]?.spells);
+        for (const code of ownSpells) seenFieldSpells.add(code);
         field = {
           own: ownMons.length,
           enemy: enemyMons.length,
           ownCodes: ownMons.map(c => c?.code).filter(Boolean),
           enemyCodes: enemyMons.map(c => c?.code).filter(Boolean),
           enemyLp: Number(snap?.lp?.[1] || 0),
-          activeSpellCodes: ownSpells.map(c => Number(c.code)),
+          activeSpellCodes: ownSpells,
+          enemySpellCodes: enemySpells,
+          seenFieldSpellCodes: [...seenFieldSpells],
         };
       } catch {}
       const smart = smartDecision(decision, choices, cardData(), handCodes, field, promptSelects);
