@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.14",
+  "version": "1.15",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,13 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.15",
+      "date": "2027-01-01",
+      "notes": [
+        "Set your Trap before passing: if the CPU would end/battle/set without Setting a useful Trap from hand (e.g. Eyelluring Mirror Wall), it Sets the best Trap instead. Normal Spells are not Set this way."
+      ]
+    },
     {
       "version": "1.14",
       "date": "2027-01-01",

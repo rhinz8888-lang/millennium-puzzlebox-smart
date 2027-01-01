@@ -17,6 +17,7 @@ const SMART = {
   activateEmptyScore: 200,    // same threshold when you control no monsters and the opponent does
   activateTributeScore: 100,  // lower bar when the CPU is about to Tribute Summon: play the Spell instead
   normalOverSetScore: 180,    // switch Set/pass -> Normal Summon when the best Normal Summon scores at least this
+  setTrapScore: 100,          // Set a Trap from hand instead of passing/ending when its set score (combo + trap/battle bonuses) reaches this
   fusionPreferHand: true,     // Fusion/material picks: use same-name copies from hand before field/GY
   linkMaterialPreferMainDeck: true, // material picks: don't spend Fusion/Synchro/Xyz/Link monsters when a Main Deck monster on the field can do instead
   extraDeckMinScore: 400,     // Link/Xyz/Synchro/Fusion only when its adjusted score reaches this...
@@ -355,6 +356,18 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
         comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
       if (comboScore(best.code, cardData, handCodes) >= SMART.normalOverSetScore) return {...best.response};
     }
+  }
+
+  // 4) Set your Trap before passing: traps in hand do nothing unSet, and
+  //    setting is free (slots permitting) — e.g. Eyelluring Mirror Wall
+  //    protecting the board. Only when the CPU chose Set/pass/Battle.
+  const trapSets = choices.filter(e => label(e).startsWith('Set ·') && /trap/i.test(typeOf(cardData, e.code)));
+  if (trapSets.length && (!chosenEntry
+    || label(chosenEntry).startsWith('Set ·') || label(chosenEntry).startsWith('Enter battle phase') || label(chosenEntry).startsWith('End turn'))) {
+    const setScore = e => comboScore(e.code, cardData, handCodes) + 100
+      + (/battle|destroy|banish|negate|halve|return .* to (the )?hand|special summon|draw/.test(descOf(cardData, e.code)) ? 60 : 0);
+    const best = trapSets.reduce((a, b) => setScore(b) > setScore(a) ? b : a);
+    if (setScore(best) >= SMART.setTrapScore) return {...best.response};
   }
   return null;
 }

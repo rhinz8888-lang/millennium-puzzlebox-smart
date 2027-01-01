@@ -1,5 +1,12 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.15
+- Set Traps before passing: when the CPU would Set/pass/go to Battle
+  while a useful Trap (battle/destroy/banish/negate/bounce/Special
+  Summon/draw effects) sits in hand, it Sets the best Trap instead —
+  e.g. Eyelluring Mirror Wall instead of ending the turn with it unSet.
+  Normal Spells are not Set by this rule.
+
 ## 1.14
 - Trust/install popup: on first load of each version, a dialog confirms
   the mod is installed, trusted and running (once per version, tracked
