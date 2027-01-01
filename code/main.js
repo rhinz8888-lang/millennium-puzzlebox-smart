@@ -17,6 +17,7 @@ const SMART = {
   activateEmptyScore: 200,    // same threshold when you control no monsters and the opponent does
   normalOverSetScore: 180,    // switch Set/pass -> Normal Summon when the best Normal Summon scores at least this
   fusionPreferHand: true,     // Fusion/material picks: use same-name copies from hand before field/GY
+  linkMaterialPreferMainDeck: true, // material picks: don't spend Fusion/Synchro/Xyz/Link monsters when a Main Deck monster on the field can do instead
   extraDeckMinScore: 400,     // Link/Xyz/Synchro/Fusion only when its adjusted score reaches this...
   extraDeckAtkJump: 600,      // ...or its ATK beats your strongest monster by at least this (lethal always counts)
   linkPenaltyPerRating: 150,  // Link Summons consume materials: subtract this per extra Link Rating from their score
@@ -58,29 +59,70 @@ export function comboScore(code, cardData, handCodes = []) {
 // Decide whether to override the CPU's answer. Returns a response object
 // ({type, action, index}) or null to keep the original decision.
 const LOC_HAND = 2; // LOCATION_HAND in duel prompts
+const LOC_MZONE = 4; // LOCATION_MZONE in duel prompts
 
-// Material picks (e.g. Fusion Summon): swap a selected field/GY copy for a
-// same-name copy in hand, when one is among the candidates. Same name keeps
-// the material group legal; hand copies are spent first, board is preserved.
-export function preferHandMaterials(decision, promptSelects) {
-  if (!SMART.enabled || !SMART.fusionPreferHand || !Array.isArray(promptSelects) || !promptSelects.length) return null;
-  const key = Array.isArray(decision?.indicies) ? 'indicies' : Array.isArray(decision?.indices) ? 'indices' : null;
-  if (!key) return null;
-  const chosen = new Set(decision[key]);
-  const result = [...decision[key]];
-  let changed = false;
-  result.forEach((selIdx, pos) => {
-    const sel = promptSelects[selIdx];
-    if (!sel || sel.location === LOC_HAND) return;
-    const alt = promptSelects.findIndex((c, i) => !chosen.has(i) && i !== selIdx && c.code === sel.code && c.location === LOC_HAND);
-    if (alt >= 0) { chosen.delete(selIdx); chosen.add(alt); result[pos] = alt; changed = true; }
-  });
-  return changed ? {...decision, [key]: result} : null;
+// Material picks (e.g. Fusion/Link Summon):
+//  1. swap a selected field/GY copy for a same-name copy in hand, and
+//  2. swap a selected Extra Deck monster (Fusion/Synchro/Xyz/Link) on the
+//     field for an unselected Main Deck monster on the field with the same
+//     Link Rating contribution and Tuner status (weakest first) — so Link
+//     Summons don't mindlessly consume your Fusion/Synchro monsters.
+// Same-name hand swaps keep the group legal by construction; rule 2 keeps
+// the material count/rating identical, which is what Link Summons check.
+export function preferHandMaterials(decision, promptSelects, cardData = new Map()) {
+  if (!SMART.enabled || !Array.isArray(promptSelects) || !promptSelects.length) return null;
+  const isExtraType = c => /link|xyz|synchro|fusion/i.test(typeOf(cardData, c?.code));
+  const isTuner = c => /tuner/i.test(typeOf(cardData, c?.code));
+  const ratingOf = c => /link/i.test(typeOf(cardData, c?.code)) ? Math.max(1, levelOf(cardData, c.code)) : 1;
+  const mainDeckAlt = (sel, taken) => {
+    let best = -1, bestAtk = Infinity;
+    promptSelects.forEach((c, i) => {
+      if (taken.has(i) || !c || c.location !== LOC_MZONE || isExtraType(c)) return;
+      if (ratingOf(c) !== ratingOf(sel) || isTuner(c) !== isTuner(sel)) return;
+      const atk = atkOf(cardData, c.code);
+      if (atk < bestAtk) { best = i; bestAtk = atk; }
+    });
+    return best;
+  };
+
+  if (SMART.fusionPreferHand) {
+    const key = Array.isArray(decision?.indicies) ? 'indicies' : Array.isArray(decision?.indices) ? 'indices' : null;
+    if (key) {
+      const chosen = new Set(decision[key]);
+      const result = [...decision[key]];
+      let changed = false;
+      result.forEach((selIdx, pos) => {
+        const sel = promptSelects[selIdx];
+        if (!sel) return;
+        if (sel.location !== LOC_HAND) {
+          const alt = promptSelects.findIndex((c, i) => !chosen.has(i) && i !== selIdx && c.code === sel.code && c.location === LOC_HAND);
+          if (alt >= 0) { chosen.delete(selIdx); chosen.add(alt); result[pos] = alt; changed = true; return; }
+        }
+        if (SMART.linkMaterialPreferMainDeck && sel.location === LOC_MZONE && sel.controller !== 1 && isExtraType(sel)) {
+          const alt = mainDeckAlt(sel, chosen);
+          if (alt >= 0) { chosen.delete(selIdx); chosen.add(alt); result[pos] = alt; changed = true; }
+        }
+      });
+      if (changed) return {...decision, [key]: result};
+    }
+  }
+
+  // Single-pick material prompts (one material at a time). Restricted to
+  // own-card candidate pools, which is what material selections look like.
+  if (SMART.linkMaterialPreferMainDeck && Number.isInteger(decision?.index)
+    && promptSelects.every(c => c.controller === undefined || c.controller === 0)) {
+    const sel = promptSelects[decision.index];
+    if (sel && sel.location === LOC_MZONE && isExtraType(sel)) {
+      const alt = mainDeckAlt(sel, new Set([decision.index]));
+      if (alt >= 0) return {...decision, index: alt};
+    }
+  }
+  return null;
 }
 
 export function smartDecision(decision, choices, cardData, handCodes = [], field = {own: 0, enemy: 0}, promptSelects = []) {
   if (!SMART.enabled) return null;
-  const materialSwap = preferHandMaterials(decision, promptSelects);
+  const materialSwap = preferHandMaterials(decision, promptSelects, cardData);
   if (materialSwap) return materialSwap;
   if (!Array.isArray(choices) || !choices.length) return null;
   const label = e => String(e?.label || '');
@@ -244,7 +286,8 @@ export default async function main(api) {
       if (!m || m.player !== 0 || !puzzleboxActive()) return decision;
       const promptSelects = m.selects || m.select_cards || m.cards || [];
       const isIdle = Array.isArray(m.summons) || Array.isArray(m.special_summons);
-      const isMaterialPick = Array.isArray(decision?.indicies) || Array.isArray(decision?.indices);
+      const isMaterialPick = Array.isArray(decision?.indicies) || Array.isArray(decision?.indices)
+        || (promptSelects.length > 0 && Number.isInteger(decision?.index));
       // Idle-command prompts (summons) and material picks (Fusion etc.).
       if (!isIdle && !isMaterialPick) return decision;
       const choices = this.choices?.(m);

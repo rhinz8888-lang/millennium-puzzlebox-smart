@@ -19,7 +19,7 @@ Overrides the base game's Millennium Puzzlebox relic
   5. only makes Link/Xyz/Synchro/Fusion Summons that actually gain
      advantage (combo score, lethal, or a real ATK jump) -- otherwise it
      keeps its board and Normal Summons / attacks instead.
-See CHANGELOG.md for version history (current: 1.06).
+See CHANGELOG.md for version history (current: 1.07).
 
 The opponent CPU (player 1) is unchanged. No save data of its own.
 

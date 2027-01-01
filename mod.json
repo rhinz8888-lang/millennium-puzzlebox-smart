@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.06",
+  "version": "1.07",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,13 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.07",
+      "date": "2027-01-01",
+      "notes": [
+        "Material picks no longer spend Fusion/Synchro/Xyz/Link monsters as Link material when a Main Deck monster on the field can do instead (same Link Rating contribution, weakest first)."
+      ]
+    },
     {
       "version": "1.06",
       "date": "2027-01-01",

@@ -1,5 +1,13 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.07
+- Material picks no longer spend your Fusion/Synchro/Xyz/Link monsters as
+  Link material when a Main Deck monster on the field can do instead:
+  an Extra Deck monster selected as material is swapped for the weakest
+  unselected Main Deck candidate with the same Link Rating contribution
+  and Tuner status (`linkMaterialPreferMainDeck`). Opponent cards are
+  never swapped. This also covers single-pick material prompts.
+
 ## 1.06
 - No duplicate Extra Deck monsters: a Link/Xyz/Synchro/Fusion whose copy
   is already on your field is suppressed (unless its adjusted score is
