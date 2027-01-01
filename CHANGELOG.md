@@ -1,5 +1,15 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.08
+- Activate-first is now robust when the CPU's chosen response does not
+  match any listed choice (previously the rule was skipped entirely).
+- Lower activation bar (`activateTributeScore` 100) when the CPU is about
+  to Tribute Summon: play the combo Spell (e.g. Elegant Egotist / Elegant
+  Tri-Mirror) instead of wasting Tributes.
+- Never (re)activate a duplicate Field Spell that is already face-up on
+  your side (e.g. a second Harpies' Hunting Ground); Normal Summon or go
+  to Battle Phase instead.
+
 ## 1.07
 - Material picks no longer spend your Fusion/Synchro/Xyz/Link monsters as
   Link material when a Main Deck monster on the field can do instead:

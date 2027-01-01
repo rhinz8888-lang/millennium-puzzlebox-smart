@@ -15,6 +15,7 @@ const SMART = {
   comboNormalSummon: true,    // re-pick which monster to Normal Summon by combo score
   activateFirstScore: 200,    // activate a search/combo Spell first when it scores at least this
   activateEmptyScore: 200,    // same threshold when you control no monsters and the opponent does
+  activateTributeScore: 100,  // lower bar when the CPU is about to Tribute Summon: play the Spell instead
   normalOverSetScore: 180,    // switch Set/pass -> Normal Summon when the best Normal Summon scores at least this
   fusionPreferHand: true,     // Fusion/material picks: use same-name copies from hand before field/GY
   linkMaterialPreferMainDeck: true, // material picks: don't spend Fusion/Synchro/Xyz/Link monsters when a Main Deck monster on the field can do instead
@@ -132,13 +133,26 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   const chosenEntry = choices.find(e => e.response && decision
     && e.response.type === decision.type && e.response.action === decision.action && e.response.index === decision.index);
 
+  // Duplicate Field Spell already face-up on your side: never (re)activate it.
+  const isFieldSpell = code => {
+    const card = cardData?.get(Number(code));
+    return /field/i.test(String(card?.type || '')) || /field/i.test(String(card?.race || ''));
+  };
+  const dupField = e => !!e && isFieldSpell(e.code) && (field.activeSpellCodes || []).includes(Number(e.code));
+  const chosenIsDupField = !!chosenEntry && label(chosenEntry).startsWith('Activate') && dupField(chosenEntry);
+
   // 0) Activate a combo Spell first (search / draw / Special Summon enabler),
   //    especially with an empty field against enemy monsters — e.g. Elegant
-  //    Tri-Mirror with no monsters out. Skipped if the CPU already chose Activate.
-  if (activates.length && chosenEntry && !label(chosenEntry).startsWith('Activate')) {
-    const best = activates.reduce((a, b) =>
+  //    Tri-Mirror with no monsters out. Skipped only if the CPU already chose
+  //    a (non-duplicate) Activate; does not require matching the chosen entry.
+  const activateCandidates = activates.filter(e => !dupField(e));
+  if (activateCandidates.length && !(chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenIsDupField)) {
+    const best = activateCandidates.reduce((a, b) =>
       comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
-    const threshold = field.own === 0 && field.enemy > 0 ? SMART.activateEmptyScore : SMART.activateFirstScore;
+    const tributeSummonChosen = chosenEntry && label(chosenEntry).startsWith('Summon ·')
+      && levelOf(cardData, chosenEntry.code) >= 5;
+    const threshold = tributeSummonChosen ? SMART.activateTributeScore
+      : field.own === 0 && field.enemy > 0 ? SMART.activateEmptyScore : SMART.activateFirstScore;
     if (comboScore(best.code, cardData, handCodes) >= threshold) return {...best.response};
   }
 
@@ -172,7 +186,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   };
   let chosenBadExtra = false;
   if (SMART.specialSummonFirst && specials.length) {
-    const choseActivate = chosenEntry && label(chosenEntry).startsWith('Activate');
+    const choseActivate = chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenIsDupField;
     const mainSpecials = specials.filter(e => !isExtraDeck(e.code));
     const extraSpecials = specials.filter(e => isExtraDeck(e.code));
     const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => extraWorth(e.code, cardData, handCodes, field));
@@ -184,6 +198,20 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     }
     // CPU chose a not-worthwhile Extra Deck summon: undo it below.
     chosenBadExtra = !!chosenEntry && extraSpecials.includes(chosenEntry);
+  }
+
+  // 1a) CPU chose to (re)activate a Field Spell that is already face-up:
+  //     don't waste it — Normal Summon instead, else go to Battle.
+  if (chosenIsDupField) {
+    if (normals.length) {
+      const best = normals.reduce((a, b) =>
+        comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+      return {...best.response};
+    }
+    const battle = choices.find(e => label(e).startsWith('Enter battle phase'));
+    if (battle) return {...battle.response};
+    const end = choices.find(e => label(e).startsWith('End turn'));
+    if (end) return {...end.response};
   }
 
   // 1b) CPU chose a not-worthwhile Link/Xyz/Synchro/Fusion: keep the board
@@ -293,18 +321,20 @@ export default async function main(api) {
       const choices = this.choices?.(m);
       if (!choices?.length && !isMaterialPick) return decision;
       let handCodes = [];
-      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0};
+      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0, activeSpellCodes: []};
       try {
         const snap = this.snapshot?.();
         handCodes = (snap?.players?.[0]?.hand || []).map(c => c?.code).filter(Boolean);
         const ownMons = (snap?.players?.[0]?.monsters || []).filter(Boolean);
         const enemyMons = (snap?.players?.[1]?.monsters || []).filter(Boolean);
+        const ownSpells = (snap?.players?.[0]?.spells || []).filter(c => c?.code && (c.position & 5));
         field = {
           own: ownMons.length,
           enemy: enemyMons.length,
           ownCodes: ownMons.map(c => c?.code).filter(Boolean),
           enemyCodes: enemyMons.map(c => c?.code).filter(Boolean),
           enemyLp: Number(snap?.lp?.[1] || 0),
+          activeSpellCodes: ownSpells.map(c => Number(c.code)),
         };
       } catch {}
       const smart = smartDecision(decision, choices, cardData(), handCodes, field, promptSelects);
