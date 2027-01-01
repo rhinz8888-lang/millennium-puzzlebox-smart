@@ -1,5 +1,16 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.13
+- Enabler-first Normal Summons: a monster that satisfies a hand card's
+  free Special Summon condition (Level + archetype, Attribute, or named
+  monster — e.g. a Level 5+ Harpie enabling Harpie Oracle) gets a large
+  score bonus, so it is summoned before other combo starters and the
+  free Special Summon follows the same turn.
+- Link Summons are forbidden when they would require Fusion/Synchro/Xyz/
+  Link monsters as material: enough Main Deck monsters must be on the
+  field to meet the Link Rating. (Material picks still prefer Main Deck
+  monsters when a Link Summon does happen.)
+
 ## 1.12
 - Activate-first upgrade: if the CPU chose a weak activation, switch to a
   far better combo Spell (best score at least chosen score + 200) — e.g.

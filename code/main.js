@@ -53,6 +53,25 @@ export function comboScore(code, cardData, handCodes = []) {
     // Tuner + a partner in hand reaching a Synchro Level (5-12) is a combo.
     if (handCodes.some(c => { const t = lvl + levelOf(cardData, c); return t >= 5 && t <= 12; })) score += 150;
   }
+  // Enabler: summoning this unlocks a free Special Summon in hand whose
+  // condition it satisfies (e.g. a Level 5+ "Harpie" for Harpie Oracle, or a
+  // WIND/EARTH monster for Harpie Lady - Elegant Egotist). Summon the
+  // enabler first so the free Special Summon is available this same turn.
+  const self = cardData?.get(Number(code));
+  if (self) {
+    const selfName = String(self.name || '');
+    for (const hc of handCodes) {
+      if (Number(hc) === Number(code)) continue;
+      const hd = descOf(cardData, hc);
+      const lvlMatch = hd.match(/control a level (\d+) or higher "([^"]+)"/);
+      if (lvlMatch && levelOf(cardData, code) >= Number(lvlMatch[1])
+        && selfName.toLowerCase().includes(lvlMatch[2].toLowerCase())) { score += 400; break; }
+      const attrMatch = hd.match(/control an? (wind|earth|fire|water|light|dark)(?: or (wind|earth|fire|water|light|dark))? monster/);
+      if (attrMatch && [attrMatch[1], attrMatch[2]].filter(Boolean).includes(String(self.attribute || '').toLowerCase())) { score += 400; break; }
+      const namedMatch = hd.match(/control a "([^"]+)"/);
+      if (namedMatch && selfName === namedMatch[1]) { score += 400; break; }
+    }
+  }
   score += Math.min(200, Math.max(0, atkOf(cardData, code)) / 15);
   return score;
 }
@@ -263,12 +282,20 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     if (field.enemyLp > 0 && atk + ownAtks.reduce((s, v) => s + v, 0) - strongest >= field.enemyLp) return true;
     return atk >= strongest + SMART.extraDeckAtkJump;
   };
+  // Never Link Summon if it would have to spend Fusion/Synchro/Xyz/Link
+  // monsters as material: require enough Main Deck monsters on the field
+  // to meet the Link Rating with Main Deck monsters alone.
+  const linkForbidden = code => {
+    if (!/link/i.test(typeOf(cardData, code))) return false;
+    const ownMain = (field.ownCodes || []).filter(c => !isExtraDeck(c)).length;
+    return ownMain < Math.max(1, levelOf(cardData, code));
+  };
   let chosenBadExtra = false;
   if (SMART.specialSummonFirst && specials.length) {
     const choseActivate = chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenBadFieldActivate;
     const mainSpecials = specials.filter(e => !isExtraDeck(e.code));
     const extraSpecials = specials.filter(e => isExtraDeck(e.code));
-    const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => extraWorth(e.code, cardData, handCodes, field));
+    const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => !linkForbidden(e.code) && extraWorth(e.code, cardData, handCodes, field));
     if (pool.length && (!choseActivate || SMART.specialBeforeActivate)) {
       const scoreOf = e => (mainSpecials.length ? comboScore(e.code, cardData, handCodes) : adjScore(e.code))
         + SMART.specialScoreBonus - (hasSummonCost(e.code) ? 10000 : 0);

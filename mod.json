@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.12",
+  "version": "1.13",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,14 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.13",
+      "date": "2027-01-01",
+      "notes": [
+        "Enabler-first Normal Summons: a monster that unlocks a free Special Summon in hand (e.g. a Level 5+ Harpie for Harpie Oracle, or a WIND/EARTH monster for Harpie Lady - Elegant Egotist) is summoned before other combo starters.",
+        "Link Summons are forbidden when they would have to spend Fusion/Synchro/Xyz/Link monsters as material (not enough Main Deck monsters on the field for the Link Rating)."
+      ]
+    },
     {
       "version": "1.12",
       "date": "2027-01-01",
