@@ -42,7 +42,8 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.25'; // keep in sync with mod.json
+const MOD_VERSION = '1.26'; // keep in sync with mod.json
+const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
 // Ring buffer (max 400 lines) of one JSON line per Puzzlebox auto() call:
@@ -157,6 +158,72 @@ export function comboScore(code, cardData, handCodes = []) {
   }
   score += Math.min(200, Math.max(0, atkOf(cardData, code)) / 15);
   return score;
+}
+
+// Build a compact, run-specific plan at the start of each duel. The engine
+// supplies the current Main and Extra Deck lists, so cards acquired during a
+// run are included automatically on the next duel. We only keep aggregate
+// counts and synergy weights; deck order is neither stored nor inspected.
+export function buildDeckStrategy(duel, mainIds = [], extraIds = []) {
+  const ids = list => (Array.isArray(list) ? list : []).map(x => Number(x?.code ?? x?.id ?? x)).filter(Number.isFinite);
+  const counts = list => {
+    const out = new Map();
+    for (const id of list) out.set(id, (out.get(id) || 0) + 1);
+    return out;
+  };
+  const deck = counts(ids(mainIds)), targets = counts(ids(extraIds));
+  const weights = new Map(), families = new Map(), ranks = new Set(), synchros = new Set();
+  const data = id => duel?.data?.[id] || {};
+  const sets = id => Array.from(data(id).setcodes || [], n => Number(n) & 4095).filter(Boolean);
+  const mainBodies = [];
+  const scales = [];
+  let spells = 0, traps = 0, ritualSpells = 0, ritualMonsters = 0, fusionTargets = 0, linkTargets = 0;
+  for (const [id, count] of deck) {
+    const c = data(id), type = Number(c.type || 0);
+    for (const family of sets(id)) families.set(family, (families.get(family) || 0) + count);
+    if (type & 2) spells += count;
+    if (type & 4) traps += count;
+    if ((type & 130) === 130) ritualSpells += count;
+    if ((type & 129) === 129) ritualMonsters += count;
+    if (type & 1) mainBodies.push(id);
+    if (type & 0x1000000) scales.push({id, scale: Number(c.lscale ?? 0), level: Number(c.level || 0)});
+  }
+  for (const id of targets.keys()) {
+    const c = data(id), type = Number(c.type || 0);
+    if (type & 0x800000) ranks.add(Number(c.level || 0));
+    if (type & 8192) synchros.add(Number(c.level || 0));
+    if (type & 64) fusionTargets++;
+    if (type & 0x4000000) linkTargets++;
+  }
+  const low = scales.length ? Math.min(...scales.map(x => x.scale)) : Infinity;
+  const high = scales.length ? Math.max(...scales.map(x => x.scale)) : -Infinity;
+  const reserve = high - low > 1;
+  const fitsScale = id => Number(data(id).level || 0) > low && Number(data(id).level || 0) < high;
+  const pendulumReady = reserve && mainBodies.some(fitsScale);
+  for (const [id, count] of deck) {
+    const c = data(id), type = Number(c.type || 0), familiesForCard = sets(id);
+    let score = Math.min(120, 20 * Math.max(0, ...familiesForCard.map(k => (families.get(k) || 0) - count)));
+    if (type & 1) {
+      let partners = 0;
+      for (const other of mainBodies) {
+        const o = data(other), level = Number(c.level || 0), otherLevel = Number(o.level || 0);
+        if (otherLevel <= 4 && !(Number(o.type || 0) & 128)
+          && ((level === otherLevel && ranks.has(level))
+            || (!!((type ^ Number(o.type || 0)) & 4096) && synchros.has(level + otherLevel)))) {
+          partners += (deck.get(other) || 0) - Number(other === id);
+        }
+      }
+      score += Math.min(280, partners * 40);
+      if (linkTargets && Number(c.level || 0) <= 4) score += 35;
+      if (pendulumReady && fitsScale(id)) score += 65;
+    }
+    if (pendulumReady && (type & 0x1000000) && (Number(c.lscale ?? 0) === low || Number(c.lscale ?? 0) === high)) score += 140;
+    if ((type & 128) && ritualSpells && ritualMonsters) score += 140;
+    if (id === 24094653 && fusionTargets) score += 120;
+    if (traps > spells && (type & 4)) score += 35;
+    weights.set(id, score);
+  }
+  return {deck, targets, weights, scaleCodes: new Set(scales.map(x => x.id)), reserve, pendulumReady, low, high, mainBodies};
 }
 
 // Anti-loop fallback: if the engine re-asks the exact same prompt with the
@@ -293,8 +360,59 @@ export function preferFloaterDestroy(decision, promptSelects, cardData) {
   return changed ? {...decision, [key]: result} : null;
 }
 
-export function smartDecision(decision, choices, cardData, handCodes = [], field = {own: 0, enemy: 0}, promptSelects = []) {
+export function smartDecision(decision, choices, cardData, handCodes = [], field = {own: 0, enemy: 0}, promptSelects = [], plan = null, effectCode = 0) {
   if (!SMART_ENABLED) return null;
+  const combo = code => comboScore(code, cardData, handCodes) + Number(plan?.weights?.get(Number(code)) || 0);
+  const effectText = descOf(cardData, effectCode);
+  const removalTarget = /destroy|banish|return|send/.test(effectText) && /monster|spell|trap|card/.test(effectText);
+  if (removalTarget && Number.isInteger(decision?.index) && promptSelects.length > 1) {
+    const valid = promptSelects.map((c, index) => ({c, index})).filter(({c}) => c?.controller === 1
+      && (c.location === LOC_MZONE || c.location === LOC_SZONE));
+    const threat = c => {
+      const d = descOf(cardData, c.code);
+      const faceUp = !!(c.position & 5);
+      let score = c.location === LOC_MZONE
+        ? (faceUp ? Math.max(atkOf(cardData, c.code), Number(cardData?.get(Number(c.code))?.def || 0)) : 120)
+        : (faceUp ? 320 : 140);
+      if (faceUp && /negate|destroy|banish|special summon|draw|cannot attack|cannot activate|each turn/.test(d)) score += 360;
+      if (/destroyed|sent to the graveyard/.test(d) && /if this card|when this card|when .* is/.test(d)) score -= 320;
+      return score;
+    };
+    if (valid.length > 1) {
+      const current = valid.find(x => x.index === decision.index);
+      const best = valid.reduce((a, b) => threat(b.c) > threat(a.c) ? b : a);
+      if (current && best.index !== current.index && threat(best.c) >= threat(current.c) + 120)
+        return {...decision, index: best.index};
+    }
+  }
+  const setupBonus = code => {
+    if (!plan?.targets?.size) return 0;
+    const level = levelOf(cardData, code), tuner = /tuner/i.test(typeOf(cardData, code));
+    let bonus = 0;
+    for (const boardCode of field.ownCodes || []) {
+      const boardLevel = levelOf(cardData, boardCode), boardTuner = /tuner/i.test(typeOf(cardData, boardCode));
+      for (const targetCode of plan.targets.keys()) {
+        const targetLevel = levelOf(cardData, targetCode), targetType = typeOf(cardData, targetCode);
+        if (/xyz/i.test(targetType) && level > 0 && level === boardLevel && level === targetLevel) bonus = Math.max(bonus, 520);
+        if (/synchro/i.test(targetType) && tuner !== boardTuner && level + boardLevel === targetLevel) bonus = Math.max(bonus, 620);
+      }
+    }
+    return bonus;
+  };
+  const activationScore = code => {
+    const d = descOf(cardData, code);
+    let score = combo(code);
+    const monsters = (field.enemyMons || []).filter(Boolean);
+    const spells = field.enemySpellCodes || [];
+    const removesMonster = /destroy|banish|return/.test(d) && /monster|card/.test(d);
+    const removesSpell = /destroy|banish|return/.test(d) && /spell|trap|card/.test(d);
+    if (removesMonster) {
+      const threat = Math.max(0, ...monsters.map(m => atkOf(cardData, m.code) + (m.position & 1 ? 0 : 120)));
+      score += monsters.length ? 220 + Math.min(300, threat / 10) : -180;
+    }
+    if (removesSpell) score += spells.length ? 260 : -100;
+    return score;
+  };
   const materialSwap = preferHandMaterials(decision, promptSelects, cardData);
   if (materialSwap) return materialSwap;
   const floaterSwap = preferFloaterDestroy(decision, promptSelects, cardData);
@@ -311,7 +429,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   // 1-Tribute Summon, which beats a 2-Tribute Summon (Level 7+). A Tribute
   // Summon is only picked when no lower-cost Normal Summon is offered.
   const tributeCount = code => { const lvl = levelOf(cardData, code); return lvl >= 7 ? 2 : lvl >= 5 ? 1 : 0; };
-  const normalScore = e => comboScore(e.code, cardData, handCodes) - tributeCount(e.code) * SMART.tributePenalty;
+  const normalScore = e => combo(e.code) + setupBonus(e.code) - tributeCount(e.code) * SMART.tributePenalty;
   const isFlipMonster = code => /flip/i.test(typeOf(cardData, code)) || /^\s*flip\s*:/i.test(descOf(cardData, code));
   const setForFlip = e => isFlipMonster(e.code)
     ? choices.find(x => label(x).startsWith('Set ·') && Number(x.code) === Number(e.code))
@@ -352,9 +470,11 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   //    a (non-duplicate) Activate; does not require matching the chosen entry.
   const activateCandidates = activates.filter(e => !dupField(e) && !selfPopRisk(e));
   if (activateCandidates.length) {
+    const pendulumScale = e => !!plan?.pendulumReady && plan.scaleCodes?.has(Number(e.code));
+    const plannedActivationScore = e => activationScore(e.code) + (pendulumScale(e) ? 260 : 0);
     const best = activateCandidates.reduce((a, b) =>
-      comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
-    const bestScore = comboScore(best.code, cardData, handCodes);
+      plannedActivationScore(b) > plannedActivationScore(a) ? b : a);
+    const bestScore = plannedActivationScore(best);
     const tributeSummonChosen = chosenEntry && label(chosenEntry).startsWith('Summon ·')
       && levelOf(cardData, chosenEntry.code) >= 5;
     const threshold = tributeSummonChosen ? SMART.activateTributeScore
@@ -363,7 +483,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     // Fire when the best Spell clears the bar — unless the CPU already chose
     // an Activate, in which case only switch when ours is far better (+200).
     if (bestScore >= threshold
-      && (!chosenIsActivate || bestScore >= comboScore(chosenEntry.code, cardData, handCodes) + 200)) {
+      && (!chosenIsActivate || bestScore >= activationScore(chosenEntry.code) + 200)) {
       return {...best.response};
     }
   }
@@ -377,7 +497,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   // (setup already invested) get a bonus — so the CPU takes the Synchro
   // route over a mindless Link when both are offered.
   const adjScore = code => {
-    let s = comboScore(code, cardData, handCodes);
+    let s = combo(code);
     const t = typeOf(cardData, code);
     if (/link/i.test(t)) s -= Math.max(0, levelOf(cardData, code) - 1) * SMART.linkPenaltyPerRating;
     else if (/synchro|xyz/i.test(t)) s += SMART.synchroXyzBonus;
@@ -423,7 +543,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     const extraSpecials = specials.filter(e => isExtraDeck(e.code));
     const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => !linkForbidden(e.code) && extraWorth(e.code, cardData, handCodes, field));
     if (pool.length && (!choseActivate || SMART.specialBeforeActivate)) {
-      const scoreOf = e => (mainSpecials.length ? comboScore(e.code, cardData, handCodes) : adjScore(e.code))
+      const scoreOf = e => (mainSpecials.length ? combo(e.code) : adjScore(e.code))
         + SMART.specialScoreBonus - (hasSummonCost(e.code) ? 10000 : 0);
       const best = pool.reduce((a, b) => scoreOf(b) > scoreOf(a) ? b : a);
       if (!chosenEntry || best.response !== chosenEntry.response) return {...best.response};
@@ -491,7 +611,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   const trapSets = choices.filter(e => label(e).startsWith('Set ·') && /trap/i.test(typeOf(cardData, e.code)));
   if (trapSets.length && (!chosenEntry
     || label(chosenEntry).startsWith('Set ·') || label(chosenEntry).startsWith('Enter battle phase') || label(chosenEntry).startsWith('End turn'))) {
-    const setScore = e => comboScore(e.code, cardData, handCodes) + 100
+    const setScore = e => combo(e.code) + 100
       + (/battle|destroy|banish|negate|halve|return .* to (the )?hand|special summon|draw/.test(descOf(cardData, e.code)) ? 60 : 0);
     const best = trapSets.reduce((a, b) => setScore(b) > setScore(a) ? b : a);
     if (setScore(best) >= SMART.setTrapScore) return {...best.response};
@@ -505,7 +625,13 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     const attacks = choices.filter(e => label(e).startsWith('Attack'));
     const givingUp = chosenEntry && (label(chosenEntry).startsWith('Main phase 2') || label(chosenEntry).startsWith('End turn'));
     const enemyMons = Array.isArray(field.enemyMons) ? field.enemyMons.filter(Boolean) : [];
-    if (attacks.length && givingUp && enemyMons.length === 0) {
+    const tornadoWall = (field.enemySpellNames || []).some(n => /tornado wall/i.test(n));
+    if (attacks.length && tornadoWall && enemyMons.length === 0 && chosenEntry && label(chosenEntry).startsWith('Attack')) {
+      const safe = choices.find(e => label(e).startsWith('Main phase 2'))
+        || choices.find(e => label(e).startsWith('End turn'));
+      if (safe) return {...safe.response};
+    }
+    if (attacks.length && givingUp && enemyMons.length === 0 && !tornadoWall) {
       const best = attacks.reduce((a, b) => atkOf(cardData, b.code) > atkOf(cardData, a.code) ? b : a);
       if (atkOf(cardData, best.code) > 0) return {...best.response};
     }
@@ -568,6 +694,18 @@ export default async function main(api) {
     return !!MobileDuel?.prototype?.auto;
   }
   const originalAuto = MobileDuel.prototype.auto;
+  const originalStart = MobileDuel.prototype.start;
+  if (typeof originalStart === 'function' && !originalStart.__smartPuzzleboxStart) {
+    MobileDuel.prototype.start = function (...args) {
+      const result = originalStart.apply(this, args);
+      try {
+        if (puzzleboxActive()) duelStrategies.set(this, buildDeckStrategy(this, args[0], args[6]));
+        else duelStrategies.delete(this);
+      } catch { duelStrategies.delete(this); }
+      return result;
+    };
+    MobileDuel.prototype.start.__smartPuzzleboxStart = true;
+  }
 
   const puzzleboxActive = () => {
     try {
@@ -692,7 +830,7 @@ export default async function main(api) {
         return g.decision;
       }
       let handCodes = [];
-      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], ownMons: [], enemyMons: [], enemyLp: 0, activeSpellCodes: [], enemySpellCodes: [], seenFieldSpellCodes: []};
+      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], ownMons: [], enemyMons: [], enemyLp: 0, activeSpellCodes: [], enemySpellCodes: [], enemySpellNames: [], seenFieldSpellCodes: []};
       try {
         const snap = snapForLog || this.snapshot?.();
         handCodes = (snap?.players?.[0]?.hand || []).map(c => c?.code).filter(Boolean);
@@ -712,10 +850,12 @@ export default async function main(api) {
           enemyLp: Number(snap?.lp?.[1] || 0),
           activeSpellCodes: ownSpells,
           enemySpellCodes: enemySpells,
+          enemySpellNames: enemySpells.map(code => cardData().get(Number(code))?.name).filter(Boolean),
           seenFieldSpellCodes: [...seenFieldSpells],
         };
       } catch {}
-      const smart = smartDecision(decision, choices, cardData(), handCodes, field, promptSelects);
+      const strategy = duelStrategies.get(this);
+      const smart = smartDecision(decision, choices, cardData(), handCodes, field, promptSelects, strategy, this.effect?.code || m.code || 0);
       if (smart && SMART.debug) {
         try { api.toast('Puzzlebox Smart: override'); } catch {}
       }
@@ -725,6 +865,10 @@ export default async function main(api) {
     } catch { return decision; }
   };
   MobileDuel.prototype.auto.__smartPuzzlebox = true;
+  // Register the wrapper with cooperative CPU mods such as Rogue Duelist
+  // Expanded's Universal CPU. This lets its compatibility gate recognize
+  // that Puzzlebox Smart calls through to the existing planner.
+  try { (globalThis[Symbol.for('rd.cpu.delegates.v1')] ??= new WeakSet()).add(MobileDuel.prototype.auto); } catch {}
   try { globalThis.__puzzleboxSmart = {log: smartLog, download: downloadSmartLog, flush: flushSmartLog}; } catch {}
   if (SMART.debug) { try { api.toast('Puzzlebox Smart: loaded'); } catch {} }
   // One-time-per-version popup: seeing it proves the mod is trusted and running.
@@ -732,7 +876,7 @@ export default async function main(api) {
     const key = `millennium-puzzlebox-smart-seen-${MOD_VERSION}`;
     if (!localStorage.getItem(key)) {
       localStorage.setItem(key, '1');
-      api.dialog?.('Millennium Puzzlebox Smart', `<p><b>v${MOD_VERSION} is installed, trusted and running.</b></p><p>While the Millennium Puzzlebox relic is active, the CPU will play your duel smarter: free Special Summons first, combo Spells before Tribute Summons, Tribute Summons last, Enabler-first Normal Summons, Synchro over mindless Links, and no wasted duplicate Field Spells.</p><p><b>Diagnostics:</b> this mod records a game-state log (localStorage key <code>millennium-puzzlebox-smart-log</code>). If a prompt ever sticks/repeats, <code>puzzlebox-smart-log.txt</code> downloads automatically — send that file when reporting a freeze.</p><p>If you ever update and this popup does not appear, click <b>Trust</b> for this mod in the Mods menu — untrusted code does not run.</p>`);
+      api.dialog?.('Millennium Puzzlebox Smart', `<p><b>v${MOD_VERSION} is installed, trusted and running.</b></p><p>While the Millennium Puzzlebox relic is active, the CPU plans from your current Main and Extra Deck, uses deck-aware summon and Pendulum lines, weighs removal against the opponent's field, and avoids direct attacks into Tornado Wall. The existing combo, summon, material, and stuck-prompt safeguards remain active.</p><p><b>Diagnostics:</b> this mod records a game-state log (localStorage key <code>millennium-puzzlebox-smart-log</code>). If a prompt sticks/repeats, <code>puzzlebox-smart-log.txt</code> downloads automatically — send that file when reporting a freeze.</p><p>If you ever update and this popup does not appear, click <b>Trust</b> for this mod in the Mods menu — untrusted code does not run.</p>`);
     }
   } catch {}
   return true;

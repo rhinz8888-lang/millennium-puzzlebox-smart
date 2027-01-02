@@ -1,3 +1,11 @@
+# Millennium Puzzlebox (Smart CPU) — Changelog
+
+## 1.26
+- Build a run-aware plan from the current Main and Extra Deck at every duel start. New cards acquired during a run are included in the next duel's synergy scoring.
+- Improve Pendulum scale setup and choose Main Deck summon enablers that support available Xyz/Synchro lines.
+- Use removal Spells more selectively and prioritize higher-value opposing targets; avoid futile direct attacks into a face-up Tornado Wall.
+- Register the Smart auto wrapper with cooperative CPU mods such as Rogue Duelist Expanded 4.0.2.
+
 ## 1.25
 - Add an in-duel Smart toggle beside the base Auto button. It turns Puzzlebox Smart decisions on or off and remembers the choice between duels.
 
@@ -12,8 +20,6 @@
 
 ## 1.21
 - Keep repeated optional 'Do not activate' chain responses as declines; do not auto-activate the offered card.
-
-# Millennium Puzzlebox (Smart CPU) — Changelog
 
 ## 1.20
 - Attack a lone Defense Position monster instead of giving up to Main Phase 2 or ending the turn.

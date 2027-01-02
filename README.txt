@@ -5,21 +5,26 @@ Overrides the base game's Millennium Puzzlebox relic
 (cursed_millennium_puzzlebox): while the CPU is playing your duel
 (player 0) and the Puzzlebox relic is active, it
 
-  0. activates a combo Spell first when it scores high (search/draw/
+  0. plans around your current Main and Extra Deck at each duel start,
+     including cards gained during the run,
+  1. activates a combo Spell first when it scores high (search/draw/
      Special Summon enabler) -- threshold drops when your field is empty
      and the opponent's is not,
-  1. prioritizes Special Summons when one is offered (unless it chose to
+  2. prioritizes Special Summons when one is offered (unless it chose to
      activate a Spell/Trap first),
-  2. picks Normal Summons by combo score (search/draw/Special Summon
+  3. picks Normal Summons by combo and deck synergy (search/draw/Special Summon
      enablers, Tuners with a Synchro partner in hand, disruption, ATK), and
-  3. overrides Set/pass decisions to Normal Summon a combo piece whose
+  4. weighs Pendulum scale setup and available Xyz/Synchro lines,
+  5. overrides Set/pass decisions to Normal Summon a combo piece whose
      score is at least normalOverSetScore (default 180), and
-  4. for Fusion (and other) material picks, spends same-name copies from
+  6. uses removal Spells more selectively and avoids direct attacks into a
+     face-up Tornado Wall,
+  7. for Fusion (and other) material picks, spends same-name copies from
      the hand before field/GY copies (fusionPreferHand), and
-  5. only makes Link/Xyz/Synchro/Fusion Summons that actually gain
+  8. only makes Link/Xyz/Synchro/Fusion Summons that actually gain
      advantage (combo score, lethal, or a real ATK jump) -- otherwise it
      keeps its board and Normal Summons / attacks instead.
-See CHANGELOG.md for version history (current: 1.25).
+See CHANGELOG.md for version history (current: 1.26).
 During duels with the Puzzlebox relic, click the Smart button next to Auto to turn the mod's decisions on or off. The choice is remembered between duels.
 Diagnostics: if a duel freezes/repeats a prompt, a log dialog pops up
 (screenshot it) and puzzlebox-smart-log.txt downloads (also in
