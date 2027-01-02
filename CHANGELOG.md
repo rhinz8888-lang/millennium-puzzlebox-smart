@@ -1,3 +1,6 @@
+## 1.22
+- Include available choices in the stuck-prompt signature so successive attacks with changing attackers count as progress.
+
 ## 1.21
 - Keep repeated optional 'Do not activate' chain responses as declines; do not auto-activate the offered card.
 
@@ -179,5 +182,6 @@
   (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
   Summons when offered, and re-picks Normal Summons by combo score
   (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
+
 
 

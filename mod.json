@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.21",
+  "version": "1.22",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,13 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.22",
+      "date": "2027-01-02",
+      "notes": [
+        "Fix: include the available choices in the stuck-prompt signature so successive attacks with changing attackers are treated as progress, not a repeated prompt."
+      ]
+    },
     {
       "version": "1.21",
       "date": "2027-01-02",

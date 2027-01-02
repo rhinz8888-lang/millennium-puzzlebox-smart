@@ -34,7 +34,7 @@ const SMART = {
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.21'; // keep in sync with mod.json
+const MOD_VERSION = '1.22'; // keep in sync with mod.json
 
 // ---- Game-state diagnostic log -------------------------------------------
 // Ring buffer (max 400 lines) of one JSON line per Puzzlebox auto() call:
@@ -593,6 +593,7 @@ export default async function main(api) {
           // (<3s apart) of the same prompt+decision are the stuck loop.
           const sig = [m.type, m.player, m.code, snapForLog?.turn, snapForLog?.phase,
             promptSelects.map(c => [c?.code, c?.sequence, c?.location].join(':')).join(','),
+            JSON.stringify((choices || []).map(e => [e?.label, e?.response, e?.code])),
             JSON.stringify(finalDecision)].join('|');
           const now = Date.now();
           if (sig === stuckSig && now - stuckLast <= 3000) stuckCount++;
