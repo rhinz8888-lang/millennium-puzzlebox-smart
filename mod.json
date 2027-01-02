@@ -2,14 +2,21 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.37",
+  "version": "1.38",
   "author": "rhinz8888-lang",
-  "description": "Adds run-aware deck planning, a visible in-duel Smart toggle, summon/Pendulum improvements, removal timing, attack safeguards, and battle-position support for Yubel - The Loving Defender Forever.",
+  "description": "Adds run-aware deck planning, a visible in-duel Smart toggle, summon/Pendulum improvements, Yubel battle-position support, and prioritizes Samsara D Lotus when its Yubel summon is legal.",
   "separateSave": false,
   "requires": [],
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.38",
+      "date": "2027-01-02",
+      "notes": [
+        "Prioritize Samsara D Lotus's Tribute effect in Main Phase when its legal activation can Special Summon a Yubel monster from the Deck."
+      ]
+    },
     {
       "version": "1.37",
       "date": "2027-01-02",

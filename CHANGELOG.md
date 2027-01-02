@@ -1,3 +1,6 @@
+## 1.38
+- Prioritize Samsara D Lotus's Tribute effect in Main Phase when its legal activation can Special Summon a Yubel monster from the Deck.
+
 ## 1.37
 - Put Yubel - The Loving Defender Forever into Attack Position when a legal position change is available and an opposing monster is present, so it can use its battle damage and banish effect.
 
@@ -230,6 +233,7 @@
   (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
   Summons when offered, and re-picks Normal Summons by combo score
   (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
+
 
 
 
