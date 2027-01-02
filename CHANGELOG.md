@@ -1,4 +1,10 @@
+## 1.21
+- Keep repeated optional 'Do not activate' chain responses as declines; do not auto-activate the offered card.
+
 # Millennium Puzzlebox (Smart CPU) — Changelog
+
+## 1.20
+- Attack a lone Defense Position monster instead of giving up to Main Phase 2 or ending the turn.
 
 ## 1.19
 - Diagnostics: when the stuck-prompt guard fires, the log now also shows
@@ -173,3 +179,5 @@
   (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
   Summons when offered, and re-picks Normal Summons by combo score
   (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
+
+

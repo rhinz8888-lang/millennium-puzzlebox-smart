@@ -25,6 +25,7 @@ const SMART = {
   linkPenaltyPerRating: 150,  // Link Summons consume materials: subtract this per extra Link Rating from their score
   synchroXyzBonus: 75,        // Synchro/Xyz Summons get this score bonus (setup already invested)
   tributePenalty: 10000,      // subtract this per Tribute required from a Normal Summon's score: non-Tribute > 1-Tribute > 2-Tribute
+  battleDefenseAttack: true,  // attack a lone Defense Position monster instead of going to Main Phase 2 / ending the turn
   specialScoreBonus: 0,       // flat bonus in combo scoring for Special Summons
   debug: false,               // true: toast whenever an override fires (diagnostics)
   logState: true,             // true: record game-state log (prompt + decisions) for debugging stuck prompts
@@ -33,7 +34,7 @@ const SMART = {
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.19'; // keep in sync with mod.json
+const MOD_VERSION = '1.21'; // keep in sync with mod.json
 
 // ---- Game-state diagnostic log -------------------------------------------
 // Ring buffer (max 400 lines) of one JSON line per Puzzlebox auto() call:
@@ -473,6 +474,22 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     const best = trapSets.reduce((a, b) => setScore(b) > setScore(a) ? b : a);
     if (setScore(best) >= SMART.setTrapScore) return {...best.response};
   }
+
+  // 5) Attack the last Defense Position monster: if the CPU chose Main
+  //    Phase 2 / End Turn while every remaining enemy monster is in
+  //    Defense Position, attack with the strongest remaining attacker
+  //    instead of passing (the vanilla CPU often refuses to attack a
+  //    face-down monster it cannot see).
+  if (SMART.battleDefenseAttack) {
+    const attacks = choices.filter(e => label(e).startsWith('Attack'));
+    const givingUp = chosenEntry && (label(chosenEntry).startsWith('Main phase 2') || label(chosenEntry).startsWith('End turn'));
+    const enemyMons = Array.isArray(field.enemyMons) ? field.enemyMons.filter(Boolean) : [];
+    const anyFaceUpAttack = enemyMons.some(mn => (mn.position & 1) !== 0);
+    if (attacks.length && givingUp && enemyMons.length && !anyFaceUpAttack) {
+      const best = attacks.reduce((a, b) => atkOf(cardData, b.code) > atkOf(cardData, a.code) ? b : a);
+      if (atkOf(cardData, best.code) > 0) return {...best.response};
+    }
+  }
   return null;
 }
 
@@ -542,7 +559,7 @@ export default async function main(api) {
   };
 
   const seenFieldSpells = new Set(); // Field Spell codes seen face-up earlier this duel (bounced-back detection)
-  let stuckSig = '', stuckCount = 0; // identical prompt+decision repeats (engine re-asking)
+  let stuckSig = '', stuckCount = 0, stuckLast = 0; // identical prompt+decision repeats (engine re-asking)
   MobileDuel.prototype.auto = function (m = this.pending) {
     const decision = originalAuto.call(this, m);
     try {
@@ -553,6 +570,7 @@ export default async function main(api) {
         || (promptSelects.length > 0 && Number.isInteger(decision?.index));
       const choices = this.choices?.(m);
       const hasActivateChoice = choices?.some(e => String(e?.label || '').startsWith('Activate'));
+      const hasAttackChoice = choices?.some(e => String(e?.label || '').startsWith('Attack'));
       let snapForLog = null;
       if (SMART.logState) { try { snapForLog = this.snapshot?.(); } catch {} }
       const logEntry = extra => logSmart({v: MOD_VERSION, snap: summarizeSnap(snapForLog),
@@ -562,15 +580,28 @@ export default async function main(api) {
       // Force a different pick, flush/download the log, and show it in a
       // dialog so it can be screenshot even if downloads are dropped.
       const applyStuckGuard = finalDecision => {
+        // Optional activation prompts are valid declines. Chain timing can
+        // ask the same question again; never turn a repeated decline into
+        // an automatic activation.
+        if (m.type === 16 && finalDecision?.type === 8 && finalDecision.index == null) {
+          stuckSig = ''; stuckCount = 0; stuckLast = 0;
+          return {decision: finalDecision, forced: false};
+        }
         try {
-          const sig = [m.type, m.player, m.code,
+          // Turn/phase belong in the signature: chain windows legitimately
+          // re-ask the same decline at each phase change. Rapid repeats
+          // (<3s apart) of the same prompt+decision are the stuck loop.
+          const sig = [m.type, m.player, m.code, snapForLog?.turn, snapForLog?.phase,
             promptSelects.map(c => [c?.code, c?.sequence, c?.location].join(':')).join(','),
             JSON.stringify(finalDecision)].join('|');
-          if (sig === stuckSig) stuckCount++; else { stuckSig = sig; stuckCount = 1; }
+          const now = Date.now();
+          if (sig === stuckSig && now - stuckLast <= 3000) stuckCount++;
+          else { stuckSig = sig; stuckCount = 1; }
+          stuckLast = now;
           if (stuckCount >= 3) {
             const alt = stuckAlternative(finalDecision, promptSelects, choices);
             if (alt) {
-              stuckSig = ''; stuckCount = 0;
+              stuckSig = ''; stuckCount = 0; stuckLast = 0;
               logEntry({path: 'stuck-forced', before: finalDecision, final: alt});
               flushSmartLog();
               try { api.dialog?.('Puzzlebox Smart — stuck prompt log', formatLogForDialog(smartLog)); } catch {}
@@ -584,7 +615,7 @@ export default async function main(api) {
       };
       // Idle prompts, material picks, and chain prompts with an activation
       // available (e.g. Amazoness Dramatic Rescue bouncing a monster).
-      if (!isIdle && !isMaterialPick && !hasActivateChoice) {
+      if (!isIdle && !isMaterialPick && !hasActivateChoice && !hasAttackChoice) {
         const g = applyStuckGuard(decision);
         logEntry({path: 'early:not-idle/material/activate', stuckForced: g.forced, final: g.decision});
         return g.decision;
@@ -595,7 +626,7 @@ export default async function main(api) {
         return g.decision;
       }
       let handCodes = [];
-      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0, activeSpellCodes: [], enemySpellCodes: [], seenFieldSpellCodes: []};
+      let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], ownMons: [], enemyMons: [], enemyLp: 0, activeSpellCodes: [], enemySpellCodes: [], seenFieldSpellCodes: []};
       try {
         const snap = snapForLog || this.snapshot?.();
         handCodes = (snap?.players?.[0]?.hand || []).map(c => c?.code).filter(Boolean);
@@ -610,6 +641,8 @@ export default async function main(api) {
           enemy: enemyMons.length,
           ownCodes: ownMons.map(c => c?.code).filter(Boolean),
           enemyCodes: enemyMons.map(c => c?.code).filter(Boolean),
+          ownMons: ownMons.map(c => ({code: c?.code, position: c?.position})),
+          enemyMons: enemyMons.map(c => ({code: c?.code, position: c?.position})),
           enemyLp: Number(snap?.lp?.[1] || 0),
           activeSpellCodes: ownSpells,
           enemySpellCodes: enemySpells,

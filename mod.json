@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.19",
+  "version": "1.21",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -11,140 +11,156 @@
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
     {
-      "version": "1.19",
+      "version": "1.21",
       "date": "2027-01-02",
       "notes": [
-        "Diagnostics: when the stuck-prompt guard fires, the log now also shows in a dialog (screenshot-readable) in addition to the download/localStorage copy. The guard now also covers prompts that take the early-return path, which previously bypassed it."
+        "Fix: the stuck-prompt guard no longer turns a repeated optional 'Do not activate' chain response into an activation. Declines remain declines while chain timing advances."
       ]
     },
     {
-      "version": "1.18",
+      "version": "1.20",
       "date": "2027-01-02",
       "notes": [
-        "Diagnostics: records a game-state log of every Puzzlebox prompt (prompt type/selects, snapshot zones and LP, vanilla decision, smart override, final decision, stuck counter). Kept in localStorage key millennium-puzzlebox-smart-log; when the stuck-prompt guard fires, puzzlebox-smart-log.txt downloads automatically. Send that file when reporting a freeze. Disable with logState: false in the SMART settings."
+        "Attack a lone Defense Position monster instead of giving up to Main Phase 2 or ending the turn."
       ]
     },
-    {
-      "version": "1.17",
-      "date": "2027-01-02",
-      "notes": [
-        "Fix: duel could freeze repeating a discard prompt (e.g. Dark Magician Girl the Magician's Apprentice Special Summon by discarding). Added a stuck-prompt guard: if the engine re-asks the same prompt with the same decision three times, the mod forces a different pick so the duel advances.",
-        "Special Summons that pay a cost after the words 'Special Summon' (e.g. 'by discarding 1 card') now correctly rank below free Special Summons."
-      ]
-    },
-    {
-      "version": "1.16",
-      "date": "2027-01-02",
-      "notes": [
-        "Tribute Summons rank last: each Tribute required subtracts tributePenalty (10000) from the Normal Summon score, so any non-Tribute Normal Summon beats a 1-Tribute Summon, which beats a 2-Tribute Summon (Level 7+). Tributes are only chosen when no lower-cost Normal Summon is offered, and never override Set/pass."
-      ]
-    },
-    {
-      "version": "1.15",
-      "date": "2027-01-01",
-      "notes": [
-        "Set your Trap before passing: if the CPU would end/battle/set without Setting a useful Trap from hand (e.g. Eyelluring Mirror Wall), it Sets the best Trap instead. Normal Spells are not Set this way."
-      ]
-    },
-    {
-      "version": "1.14",
-      "date": "2027-01-01",
-      "notes": [
-        "One-time-per-version install popup: when the patch loads, a dialog confirms the mod is trusted and running (and reminds you to click Trust in the Mods menu after updates if it does not appear)."
-      ]
-    },
-    {
-      "version": "1.13",
-      "date": "2027-01-01",
-      "notes": [
-        "Enabler-first Normal Summons: a monster that unlocks a free Special Summon in hand (e.g. a Level 5+ Harpie for Harpie Oracle, or a WIND/EARTH monster for Harpie Lady - Elegant Egotist) is summoned before other combo starters.",
-        "Link Summons are forbidden when they would have to spend Fusion/Synchro/Xyz/Link monsters as material (not enough Main Deck monsters on the field for the Link Rating)."
-      ]
-    },
-    {
-      "version": "1.12",
-      "date": "2027-01-01",
-      "notes": [
-        "Activate-first now also upgrades a weak chosen activation to a far better combo Spell (e.g. Elegant Tri-Mirror over a vanilla Equip) when its score clears the threshold by 200+.",
-        "Patch loading is retried on game ready, with a visible failure toast if the duel engine cannot be loaded (reinstall + Trust)."
-      ]
-    },
-    {
-      "version": "1.11",
-      "date": "2027-01-01",
-      "notes": [
-        "Special Summons rank by cost: free Special Summons (condition-only, e.g. Harpie Oracle, Harpie Lady - Elegant Egotist) always go before costly ones that return/discards/Tribute your own cards (e.g. Harpie Lady - Alluring Dance bouncing your monster), regardless of raw combo score."
-      ]
-    },
-    {
-      "version": "1.10",
-      "date": "2027-01-01",
-      "notes": [
-        "Field Spells are only (re)activated when they were bounced back to hand, or when they cannot pop themselves: activation is suppressed while a Harpie Lady/Sisters Summon is pending and there is no worthwhile pop target (opponent Spell/Trap or your own floater)."
-      ]
-    },
-    {
-      "version": "1.09",
-      "date": "2027-01-01",
-      "notes": [
-        "Chain prompts are now handled: strong bounce/removal Traps (e.g. Amazoness Dramatic Rescue) are activated instead of passing.",
-        "Forced self-destroy picks (e.g. Harpies' Hunting Ground) now choose the Spell/Trap with the best destruction float (e.g. Harpie Lady Elegance) instead of wasting a dead card."
-      ]
-    },
-    {
-      "version": "1.08",
-      "date": "2027-01-01",
-      "notes": [
-        "Activate-first no longer requires matching the CPU's chosen entry, and uses a lower threshold (activateTributeScore 100) when the CPU is about to Tribute Summon.",
-        "Never (re)activate a Field Spell that is already face-up on your side; Normal Summon or go to Battle instead."
-      ]
-    },
-    {
-      "version": "1.07",
-      "date": "2027-01-01",
-      "notes": [
-        "Material picks no longer spend Fusion/Synchro/Xyz/Link monsters as Link material when a Main Deck monster on the field can do instead (same Link Rating contribution, weakest first)."
-      ]
-    },
-    {
-      "version": "1.06",
-      "date": "2027-01-01",
-      "notes": [
-        "No duplicate Extra Deck monsters: a second copy of a Link/Xyz/Synchro/Fusion already on your field is suppressed (unless exceptional score or lethal on its own).",
-        "debug: true now also toasts 'Puzzlebox Smart: loaded' when the patch is applied."
-      ]
-    },
-    {
-      "version": "1.05",
-      "date": "2027-01-01",
-      "notes": [
-        "Activate-first threshold lowered to 200 in all field states, so combo Spells like Elegant Egotist are actually played.",
-        "Extra Deck Summons scored by advantage: Links pay a material penalty per Rating, Synchro/Xyz get a bonus; not-worthwhile Links are suppressed in favor of Normal Summoning or attacking."
-      ]
-    },
-    {
-      "version": "1.03",
-      "notes": [
-        "Fusion (and other) material picks spend same-name copies from the hand before field/GY copies."
-      ]
-    },
-    {
-      "version": "1.02",
-      "notes": [
-        "Activate-first: combo Spells (search/draw/Special Summon enablers) are activated before Summoning/passing, with a lower threshold when your field is empty and the opponent's is not."
-      ]
-    },
-    {
-      "version": "1.01",
-      "notes": [
-        "Set/pass override: if the CPU chose to Set or pass while a combo Normal Summon was available, it Normal Summons that combo piece instead."
-      ]
-    },
-    {
-      "version": "1.00",
-      "notes": [
-        "Initial release: Puzzlebox CPU prioritizes Special Summons and picks Normal Summons by combo score."
-      ]
-    }
+    [
+      {
+        "version": "1.19",
+        "date": "2027-01-02",
+        "notes": [
+          "Diagnostics: when the stuck-prompt guard fires, the log now also shows in a dialog (screenshot-readable) in addition to the download/localStorage copy. The guard now also covers prompts that take the early-return path, which previously bypassed it."
+        ]
+      },
+      {
+        "version": "1.18",
+        "date": "2027-01-02",
+        "notes": [
+          "Diagnostics: records a game-state log of every Puzzlebox prompt (prompt type/selects, snapshot zones and LP, vanilla decision, smart override, final decision, stuck counter). Kept in localStorage key millennium-puzzlebox-smart-log; when the stuck-prompt guard fires, puzzlebox-smart-log.txt downloads automatically. Send that file when reporting a freeze. Disable with logState: false in the SMART settings."
+        ]
+      },
+      {
+        "version": "1.17",
+        "date": "2027-01-02",
+        "notes": [
+          "Fix: duel could freeze repeating a discard prompt (e.g. Dark Magician Girl the Magician's Apprentice Special Summon by discarding). Added a stuck-prompt guard: if the engine re-asks the same prompt with the same decision three times, the mod forces a different pick so the duel advances.",
+          "Special Summons that pay a cost after the words 'Special Summon' (e.g. 'by discarding 1 card') now correctly rank below free Special Summons."
+        ]
+      },
+      {
+        "version": "1.16",
+        "date": "2027-01-02",
+        "notes": [
+          "Tribute Summons rank last: each Tribute required subtracts tributePenalty (10000) from the Normal Summon score, so any non-Tribute Normal Summon beats a 1-Tribute Summon, which beats a 2-Tribute Summon (Level 7+). Tributes are only chosen when no lower-cost Normal Summon is offered, and never override Set/pass."
+        ]
+      },
+      {
+        "version": "1.15",
+        "date": "2027-01-01",
+        "notes": [
+          "Set your Trap before passing: if the CPU would end/battle/set without Setting a useful Trap from hand (e.g. Eyelluring Mirror Wall), it Sets the best Trap instead. Normal Spells are not Set this way."
+        ]
+      },
+      {
+        "version": "1.14",
+        "date": "2027-01-01",
+        "notes": [
+          "One-time-per-version install popup: when the patch loads, a dialog confirms the mod is trusted and running (and reminds you to click Trust in the Mods menu after updates if it does not appear)."
+        ]
+      },
+      {
+        "version": "1.13",
+        "date": "2027-01-01",
+        "notes": [
+          "Enabler-first Normal Summons: a monster that unlocks a free Special Summon in hand (e.g. a Level 5+ Harpie for Harpie Oracle, or a WIND/EARTH monster for Harpie Lady - Elegant Egotist) is summoned before other combo starters.",
+          "Link Summons are forbidden when they would have to spend Fusion/Synchro/Xyz/Link monsters as material (not enough Main Deck monsters on the field for the Link Rating)."
+        ]
+      },
+      {
+        "version": "1.12",
+        "date": "2027-01-01",
+        "notes": [
+          "Activate-first now also upgrades a weak chosen activation to a far better combo Spell (e.g. Elegant Tri-Mirror over a vanilla Equip) when its score clears the threshold by 200+.",
+          "Patch loading is retried on game ready, with a visible failure toast if the duel engine cannot be loaded (reinstall + Trust)."
+        ]
+      },
+      {
+        "version": "1.11",
+        "date": "2027-01-01",
+        "notes": [
+          "Special Summons rank by cost: free Special Summons (condition-only, e.g. Harpie Oracle, Harpie Lady - Elegant Egotist) always go before costly ones that return/discards/Tribute your own cards (e.g. Harpie Lady - Alluring Dance bouncing your monster), regardless of raw combo score."
+        ]
+      },
+      {
+        "version": "1.10",
+        "date": "2027-01-01",
+        "notes": [
+          "Field Spells are only (re)activated when they were bounced back to hand, or when they cannot pop themselves: activation is suppressed while a Harpie Lady/Sisters Summon is pending and there is no worthwhile pop target (opponent Spell/Trap or your own floater)."
+        ]
+      },
+      {
+        "version": "1.09",
+        "date": "2027-01-01",
+        "notes": [
+          "Chain prompts are now handled: strong bounce/removal Traps (e.g. Amazoness Dramatic Rescue) are activated instead of passing.",
+          "Forced self-destroy picks (e.g. Harpies' Hunting Ground) now choose the Spell/Trap with the best destruction float (e.g. Harpie Lady Elegance) instead of wasting a dead card."
+        ]
+      },
+      {
+        "version": "1.08",
+        "date": "2027-01-01",
+        "notes": [
+          "Activate-first no longer requires matching the CPU's chosen entry, and uses a lower threshold (activateTributeScore 100) when the CPU is about to Tribute Summon.",
+          "Never (re)activate a Field Spell that is already face-up on your side; Normal Summon or go to Battle instead."
+        ]
+      },
+      {
+        "version": "1.07",
+        "date": "2027-01-01",
+        "notes": [
+          "Material picks no longer spend Fusion/Synchro/Xyz/Link monsters as Link material when a Main Deck monster on the field can do instead (same Link Rating contribution, weakest first)."
+        ]
+      },
+      {
+        "version": "1.06",
+        "date": "2027-01-01",
+        "notes": [
+          "No duplicate Extra Deck monsters: a second copy of a Link/Xyz/Synchro/Fusion already on your field is suppressed (unless exceptional score or lethal on its own).",
+          "debug: true now also toasts 'Puzzlebox Smart: loaded' when the patch is applied."
+        ]
+      },
+      {
+        "version": "1.05",
+        "date": "2027-01-01",
+        "notes": [
+          "Activate-first threshold lowered to 200 in all field states, so combo Spells like Elegant Egotist are actually played.",
+          "Extra Deck Summons scored by advantage: Links pay a material penalty per Rating, Synchro/Xyz get a bonus; not-worthwhile Links are suppressed in favor of Normal Summoning or attacking."
+        ]
+      },
+      {
+        "version": "1.03",
+        "notes": [
+          "Fusion (and other) material picks spend same-name copies from the hand before field/GY copies."
+        ]
+      },
+      {
+        "version": "1.02",
+        "notes": [
+          "Activate-first: combo Spells (search/draw/Special Summon enablers) are activated before Summoning/passing, with a lower threshold when your field is empty and the opponent's is not."
+        ]
+      },
+      {
+        "version": "1.01",
+        "notes": [
+          "Set/pass override: if the CPU chose to Set or pass while a combo Normal Summon was available, it Normal Summons that combo piece instead."
+        ]
+      },
+      {
+        "version": "1.00",
+        "notes": [
+          "Initial release: Puzzlebox CPU prioritizes Special Summons and picks Normal Summons by combo score."
+        ]
+      }
+    ]
   ]
 }
