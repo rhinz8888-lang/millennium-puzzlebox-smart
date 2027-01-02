@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.29",
+  "version": "1.30",
   "author": "rhinz8888-lang",
   "description": "Adds run-aware deck planning and a visible in-duel Smart toggle, plus summon/Pendulum synergy, removal timing and attack safeguards for Millennium Puzzlebox CPU decisions.",
   "separateSave": false,
@@ -10,6 +10,14 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.30",
+      "date": "2027-01-02",
+      "notes": [
+        "Prioritize Griffoh's Quick Effect when it can Set a Light and Darkness Ritual Quick-Play Spell/Trap from the Deck.",
+        "Prefer Griffoh's Deck-set effect mode over its damage shield when the effect-mode prompt is offered."
+      ]
+    },
     {
       "version": "1.29",
       "date": "2027-01-02",

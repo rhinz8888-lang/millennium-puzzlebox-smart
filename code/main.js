@@ -42,7 +42,7 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.29'; // keep in sync with mod.json
+const MOD_VERSION = '1.30'; // keep in sync with mod.json
 const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
@@ -448,7 +448,9 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     // already legal; make this free body a clear priority over pass/weak plays.
     const selfSummonFromHand = /reveal (?:1|one) spell in your hand/.test(d)
       && /special summon this card from your hand/.test(d);
-    let score = combo(code) + (selfSummonFromHand ? 520 : 0);
+    const setRitualQuickPlay = /set (?:1|one) quick-play spell or trap/.test(d)
+      && /from your deck/.test(d) && /light and darkness ritual/.test(d);
+    let score = combo(code) + (selfSummonFromHand ? 520 : 0) + (setRitualQuickPlay ? 620 : 0);
     const monsters = (field.enemyMons || []).filter(Boolean);
     const spells = field.enemySpellCodes || [];
     const removesMonster = /destroy|banish|return/.test(d) && /monster|card/.test(d);
@@ -466,6 +468,17 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   if (floaterSwap) return floaterSwap;
   if (!Array.isArray(choices) || !choices.length) return null;
   const label = e => String(e?.label || '');
+  // Griffoh's SELECT_OPTION prompt has one mode that Sets a searchable
+  // Light and Darkness Ritual Quick-Play Spell/Trap from the Deck. Prefer
+  // that mode when offered; the generic CPU can otherwise take the damage
+  // shield mode even when no damage is imminent.
+  const effectName = String(cardData?.get(Number(effectCode))?.name || '');
+  if (/^griffoh$/i.test(effectName) && /light and darkness ritual/.test(effectText)) {
+    const setMode = choices.find(e => /set\s+(?:1|one)\s+quick-play\s+spell or trap/.test(label(e).toLowerCase())
+      && /light and darkness ritual/.test(label(e).toLowerCase()) && /from your deck/.test(label(e).toLowerCase()));
+    if (setMode && Number.isInteger(setMode.response?.index) && setMode.response.index !== decision?.index)
+      return {...setMode.response};
+  }
   const specials = choices.filter(e => label(e).startsWith('Special summon'));
   const normals = choices.filter(e => label(e).startsWith('Summon ·'));
   const activates = choices.filter(e => label(e).startsWith('Activate'));

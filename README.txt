@@ -24,8 +24,8 @@ Overrides the base game's Millennium Puzzlebox relic
   8. only makes Link/Xyz/Synchro/Fusion Summons that actually gain
      advantage (combo score, lethal, or a real ATK jump) -- otherwise it
      keeps its board and Normal Summons / attacks instead.
-See CHANGELOG.md for version history (current: 1.29).
-An Auto toggle appears in the right-side duel controls even if the base game Auto button is unavailable. It turns Puzzlebox Smart decisions on or off and remembers the choice between duels. The strategy itself applies when the Millennium Puzzlebox relic is active. For effects that ask for a hand discard, the CPU prefers cards with useful Graveyard triggers; it also prioritizes legal self-Special Summon effects that reveal a Spell.
+See CHANGELOG.md for version history (current: 1.30).
+An Auto toggle appears in the right-side duel controls even if the base game Auto button is unavailable. It turns Puzzlebox Smart decisions on or off and remembers the choice between duels. The strategy itself applies when the Millennium Puzzlebox relic is active. For effects that ask for a hand discard, the CPU prefers cards with useful Graveyard triggers; it also prioritizes legal self-Special Summon effects that reveal a Spell and Griffoh's Quick Effect that Sets a Ritual Quick-Play Spell/Trap.
 Diagnostics: if a duel freezes/repeats a prompt, a log dialog pops up
 (screenshot it) and puzzlebox-smart-log.txt downloads (also in
 localStorage key millennium-puzzlebox-smart-log) — send either when

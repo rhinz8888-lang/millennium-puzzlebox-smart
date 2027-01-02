@@ -1,5 +1,8 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.30
+- Prioritize Griffoh's Quick Effect and its Deck-set mode for a Light and Darkness Ritual Quick-Play Spell/Trap.
+
 ## 1.29
 - Prioritize Dark Magician, the Pharaoh's Servant's legal hand effect that reveals a Spell to Special Summon itself.
 
