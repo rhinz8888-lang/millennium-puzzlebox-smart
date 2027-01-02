@@ -1,5 +1,8 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.28
+- Prefer cards with useful Graveyard effects as discard costs. For Mind Shuffle, Skull Archfiend of Chaos is selected over a Ritual monster the CPU should preserve.
+
 ## 1.27
 - Add a standalone in-duel Auto toggle to the right-side controls. It appears even when the base game Auto button is unavailable and independently switches Puzzlebox Smart decisions on or off.
 

@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.27",
+  "version": "1.28",
   "author": "rhinz8888-lang",
   "description": "Adds run-aware deck planning and a visible in-duel Smart toggle, plus summon/Pendulum synergy, removal timing and attack safeguards for Millennium Puzzlebox CPU decisions.",
   "separateSave": false,
@@ -10,6 +10,14 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.28",
+      "date": "2027-01-02",
+      "notes": [
+        "Prefer cards with useful Graveyard effects as discard costs, including Skull Archfiend of Chaos for Mind Shuffle.",
+        "Keep the v1.27 standalone Auto toggle and run-aware Puzzlebox planning improvements."
+      ]
+    },
     {
       "version": "1.27",
       "date": "2027-01-02",

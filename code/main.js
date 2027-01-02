@@ -42,7 +42,7 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.27'; // keep in sync with mod.json
+const MOD_VERSION = '1.28'; // keep in sync with mod.json
 const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
@@ -365,6 +365,47 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   const combo = code => comboScore(code, cardData, handCodes) + Number(plan?.weights?.get(Number(code)) || 0);
   const effectText = descOf(cardData, effectCode);
   const removalTarget = /destroy|banish|return|send/.test(effectText) && /monster|spell|trap|card/.test(effectText);
+  // When an effect asks for a card from the hand to be discarded, prefer a
+  // card whose Graveyard trigger turns that cost into value (e.g. Skull
+  // Archfiend of Chaos searches a Ritual Spell/Monster when sent to the GY).
+  const isDiscardCost = /discard(?:ing)?\s+(?:1|one|a)\s+card/.test(effectText);
+  const discardValue = code => {
+    const d = descOf(cardData, code);
+    let score = 0;
+    if (/if this card is sent to the graveyard|when this card is sent to the graveyard/.test(d)) score += 600;
+    else if (/if this card is discarded|when this card is discarded/.test(d)) score += 450;
+    if (/add 1 .{0,100} from your deck to your hand|search your deck/.test(d)) score += 240;
+    if (/send 1 .{0,100} from your deck to the graveyard/.test(d)) score += 160;
+    if (/special summon/.test(d)) score += 120;
+    return score;
+  };
+  if (isDiscardCost && promptSelects.length) {
+    const handOptions = promptSelects.map((card, index) => ({card, index}))
+      .filter(({card}) => card?.location === LOC_HAND && card.controller !== 1);
+    if (handOptions.length > 1) {
+      const best = handOptions.reduce((a, b) => discardValue(b.card.code) > discardValue(a.card.code) ? b : a);
+      if (Number.isInteger(decision?.index)) {
+        const current = handOptions.find(option => option.index === decision.index);
+        if (current && discardValue(best.card.code) > discardValue(current.card.code))
+          return {...decision, index: best.index};
+      }
+      const key = Array.isArray(decision?.indicies) ? 'indicies' : Array.isArray(decision?.indices) ? 'indices' : null;
+      if (key && decision[key].length) {
+        const chosen = new Set(decision[key]);
+        const result = [...decision[key]];
+        let changed = false;
+        for (let pos = 0; pos < result.length; pos++) {
+          const current = promptSelects[result[pos]];
+          if (!current || current.location !== LOC_HAND || current.controller === 1) continue;
+          if (discardValue(best.card.code) <= discardValue(current.code)) continue;
+          if (chosen.has(best.index)) continue;
+          chosen.delete(result[pos]); chosen.add(best.index); result[pos] = best.index; changed = true;
+          break;
+        }
+        if (changed) return {...decision, [key]: result};
+      }
+    }
+  }
   if (removalTarget && Number.isInteger(decision?.index) && promptSelects.length > 1) {
     const valid = promptSelects.map((c, index) => ({c, index})).filter(({c}) => c?.controller === 1
       && (c.location === LOC_MZONE || c.location === LOC_SZONE));
