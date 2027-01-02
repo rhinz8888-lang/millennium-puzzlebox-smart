@@ -1,3 +1,9 @@
+## 1.24
+- Take an available direct attack with the strongest remaining monster instead of ending the Battle Phase early.
+
+## 1.23
+- Set a selected flip-effect monster face-down when the matching legal Set choice is available.
+
 ## 1.22
 - Include available choices in the stuck-prompt signature so successive attacks with changing attackers count as progress.
 
@@ -182,6 +188,8 @@
   (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
   Summons when offered, and re-picks Normal Summons by combo score
   (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
+
+
 
 
 

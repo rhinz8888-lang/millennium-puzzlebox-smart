@@ -34,7 +34,7 @@ const SMART = {
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.22'; // keep in sync with mod.json
+const MOD_VERSION = '1.24'; // keep in sync with mod.json
 
 // ---- Game-state diagnostic log -------------------------------------------
 // Ring buffer (max 400 lines) of one JSON line per Puzzlebox auto() call:
@@ -304,7 +304,14 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   // Summon is only picked when no lower-cost Normal Summon is offered.
   const tributeCount = code => { const lvl = levelOf(cardData, code); return lvl >= 7 ? 2 : lvl >= 5 ? 1 : 0; };
   const normalScore = e => comboScore(e.code, cardData, handCodes) - tributeCount(e.code) * SMART.tributePenalty;
-  const bestNormal = () => normals.reduce((a, b) => normalScore(b) > normalScore(a) ? b : a);
+  const isFlipMonster = code => /flip/i.test(typeOf(cardData, code)) || /^\s*flip\s*:/i.test(descOf(cardData, code));
+  const setForFlip = e => isFlipMonster(e.code)
+    ? choices.find(x => label(x).startsWith('Set ·') && Number(x.code) === Number(e.code))
+    : null;
+  const normalCandidates = normals.filter(e => !setForFlip(e));
+  const bestNormal = () => normalCandidates.length
+    ? normalCandidates.reduce((a, b) => normalScore(b) > normalScore(a) ? b : a)
+    : null;
 
   // Duplicate Field Spell already face-up on your side: never (re)activate it.
   const isFieldSpell = code => {
@@ -423,7 +430,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   if (chosenBadFieldActivate) {
     if (normals.length) {
       const best = bestNormal();
-      return {...best.response};
+      if (best) return {...best.response};
     }
     const battle = choices.find(e => label(e).startsWith('Enter battle phase'));
     if (battle) return {...battle.response};
@@ -436,7 +443,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   if (chosenBadExtra) {
     if (normals.length) {
       const best = bestNormal();
-      return {...best.response};
+      if (best) return {...best.response};
     }
     const battle = choices.find(e => label(e).startsWith('Enter battle phase'));
     if (battle) return {...battle.response};
@@ -444,6 +451,13 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     if (end) return {...end.response};
   }
 
+  // Set a flip-effect monster instead of summoning it face-up whenever the
+  // engine offers the matching legal Set action. It can then be Flip Summoned
+  // later to use its effect. Non-flip combo Normal Summons remain preferred.
+  if (chosenEntry && normals.includes(chosenEntry)) {
+    const flipSet = setForFlip(chosenEntry);
+    if (flipSet) return {...flipSet.response};
+  }
   // 2) Combo Normal Summon: re-pick among the offered Normal Summons.
   if (SMART.comboNormalSummon && normals.length > 1 && chosenEntry && label(chosenEntry).startsWith('Summon ·')) {
     const best = bestNormal();
@@ -459,7 +473,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     const l = label(chosenEntry);
     if (l.startsWith('Set ·') || l.startsWith('Enter battle phase') || l.startsWith('End turn')) {
       const best = bestNormal();
-      if (normalScore(best) >= SMART.normalOverSetScore) return {...best.response};
+      if (best && normalScore(best) >= SMART.normalOverSetScore) return {...best.response};
     }
   }
 
@@ -475,15 +489,18 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     if (setScore(best) >= SMART.setTrapScore) return {...best.response};
   }
 
-  // 5) Attack the last Defense Position monster: if the CPU chose Main
-  //    Phase 2 / End Turn while every remaining enemy monster is in
-  //    Defense Position, attack with the strongest remaining attacker
-  //    instead of passing (the vanilla CPU often refuses to attack a
-  //    face-down monster it cannot see).
+  // 5) Follow through on battle: when the CPU would leave the Battle
+  //    Phase and direct attacks are available, use the strongest remaining
+  //    attacker. If only Defense Position monsters remain, also attack
+  //    rather than passing (the vanilla CPU may refuse hidden targets).
   if (SMART.battleDefenseAttack) {
     const attacks = choices.filter(e => label(e).startsWith('Attack'));
     const givingUp = chosenEntry && (label(chosenEntry).startsWith('Main phase 2') || label(chosenEntry).startsWith('End turn'));
     const enemyMons = Array.isArray(field.enemyMons) ? field.enemyMons.filter(Boolean) : [];
+    if (attacks.length && givingUp && enemyMons.length === 0) {
+      const best = attacks.reduce((a, b) => atkOf(cardData, b.code) > atkOf(cardData, a.code) ? b : a);
+      if (atkOf(cardData, best.code) > 0) return {...best.response};
+    }
     const anyFaceUpAttack = enemyMons.some(mn => (mn.position & 1) !== 0);
     if (attacks.length && givingUp && enemyMons.length && !anyFaceUpAttack) {
       const best = attacks.reduce((a, b) => atkOf(cardData, b.code) > atkOf(cardData, a.code) ? b : a);

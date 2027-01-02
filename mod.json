@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.22",
+  "version": "1.24",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,20 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.24",
+      "date": "2027-01-02",
+      "notes": [
+        "Fix: when the CPU would leave the Battle Phase with direct attacks available, attack with the strongest remaining monster instead of skipping a low-ATK attacker such as Kuriboh."
+      ]
+    },
+    {
+      "version": "1.23",
+      "date": "2027-01-02",
+      "notes": [
+        "Fix: when a flip-effect monster is selected for a Normal Summon and a legal matching Set choice is available, Set it face-down instead."
+      ]
+    },
     {
       "version": "1.22",
       "date": "2027-01-02",
