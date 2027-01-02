@@ -1,4 +1,22 @@
+## 1.37
+- Put Yubel - The Loving Defender Forever into Attack Position when a legal position change is available and an opposing monster is present, so it can use its battle damage and banish effect.
+
 # Millennium Puzzlebox (Smart CPU) — Changelog
+
+## 1.36
+- Remove the forced Tribute Summon fallback so a pass decision is not changed into an unnecessary Tribute Summon; preserve monsters for Fusion lines.
+
+## 1.35
+- Take a legal Tribute Summon instead of passing to Battle or ending the turn when no lower-cost Normal Summon is available.
+
+## 1.34
+- Leave Ritual Summon material selections to the engine; skip the generic hand-material swap on ritual prompts to avoid rejected responses.
+
+## 1.33
+- Decline Skull Archfiend of Chaos's self-Special-Summon effect while it is in the hand; keep its Graveyard activation available.
+
+## 1.32
+- Never use Griffoh's damage-shield mode. Only activate Griffoh when a matching Light and Darkness Ritual Quick-Play Spell/Trap remains in the current Main Deck, then choose its Deck-set mode.
 
 ## 1.31
 - Strongly prioritize legal Pre-Preparation of Rites activations so its Ritual Spell/Monster search is not skipped for a weaker activation.
@@ -212,6 +230,7 @@
   (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
   Summons when offered, and re-picks Normal Summons by combo score
   (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
+
 
 
 

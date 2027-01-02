@@ -42,7 +42,7 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.31'; // keep in sync with mod.json
+const MOD_VERSION = '1.37'; // keep in sync with mod.json
 const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
@@ -223,7 +223,13 @@ export function buildDeckStrategy(duel, mainIds = [], extraIds = []) {
     if (traps > spells && (type & 4)) score += 35;
     weights.set(id, score);
   }
-  return {deck, targets, weights, scaleCodes: new Set(scales.map(x => x.id)), reserve, pendulumReady, low, high, mainBodies};
+  const griffohSetTargets = [...deck].reduce((total, [id, count]) => {
+    const c = data(id);
+    const type = Number(c.type || 0);
+    return total + (((type & 0x10000) || (type & 4))
+      && /light and darkness ritual/i.test(String(c.desc || '')) ? count : 0);
+  }, 0);
+  return {deck, targets, weights, scaleCodes: new Set(scales.map(x => x.id)), reserve, pendulumReady, low, high, mainBodies, griffohSetTargets};
 }
 
 // Anti-loop fallback: if the engine re-asks the exact same prompt with the
@@ -448,7 +454,8 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     // already legal; make this free body a clear priority over pass/weak plays.
     const selfSummonFromHand = /reveal (?:1|one) spell in your hand/.test(d)
       && /special summon this card from your hand/.test(d);
-    const setRitualQuickPlay = /set (?:1|one) quick-play spell or trap/.test(d)
+    const setRitualQuickPlay = Number(plan?.griffohSetTargets || 0) > 0
+      && /set (?:1|one) quick-play spell or trap/.test(d)
       && /from your deck/.test(d) && /light and darkness ritual/.test(d);
     const prePreparation = String(cardData?.get(Number(code))?.name || '') === 'Pre-Preparation of Rites'
       && /ritual spell/.test(d) && /ritual monster/.test(d);
@@ -465,12 +472,31 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     if (removesSpell) score += spells.length ? 260 : -100;
     return score;
   };
-  const materialSwap = preferHandMaterials(decision, promptSelects, cardData);
+  // The hand-material heuristic is for Fusion/Extra Deck material selection.
+  // Ritual material legality is card-specific; leave those selections exactly
+  // as the engine chose them so a generic same-name swap cannot be rejected.
+  const ritualMaterialPrompt = /ritual\s+(?:summon(?:ed)?|spell|monster)/.test(effectText);
+  const materialSwap = ritualMaterialPrompt ? null : preferHandMaterials(decision, promptSelects, cardData);
   if (materialSwap) return materialSwap;
   const floaterSwap = preferFloaterDestroy(decision, promptSelects, cardData);
   if (floaterSwap) return floaterSwap;
   if (!Array.isArray(choices) || !choices.length) return null;
   const label = e => String(e?.label || '');
+  const nameOf = code => String(cardData?.get(Number(code))?.name || '');
+  // Yubel - The Loving Defender Forever has 0 printed ATK, so the vanilla
+  // position heuristic often leaves it in Defense Position. Its battle effect
+  // rewards attacking an opposing monster with damage equal to that monster's
+  // ATK and banishes it. When the legal position-change choice is available,
+  // put this face-up Yubel into Attack Position so it can take that battle.
+  if ((field.enemyMons || []).length > 0) {
+    const yubel = (field.ownMons || []).find(monster =>
+      nameOf(monster?.code) === 'Yubel - The Loving Defender Forever'
+      && (Number(monster?.position || 0) & 4) !== 0);
+    const attackPosition = yubel && choices.find(entry =>
+      label(entry).startsWith('Change position ·')
+      && Number(entry.code) === Number(yubel.code));
+    if (attackPosition?.response) return {...attackPosition.response};
+  }
   // Griffoh's SELECT_OPTION prompt has one mode that Sets a searchable
   // Light and Darkness Ritual Quick-Play Spell/Trap from the Deck. Prefer
   // that mode when offered; the generic CPU can otherwise take the damage
@@ -481,6 +507,14 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
       && /light and darkness ritual/.test(label(e).toLowerCase()) && /from your deck/.test(label(e).toLowerCase()));
     if (setMode && Number.isInteger(setMode.response?.index) && setMode.response.index !== decision?.index)
       return {...setMode.response};
+    // Never resolve Griffoh's damage-shield mode. If a decline/skip response
+    // is still available, use it; otherwise the no-target guard below ensures
+    // the CPU never activates Griffoh just to take this mode.
+    const damageShield = choices.find(e => /damage you take this turn will become 0/i.test(label(e)));
+    if (damageShield && decision?.index === damageShield.response?.index) {
+      const decline = choices.find(e => /^(?:do not activate|don't activate|decline|cancel|skip)/i.test(label(e)));
+      if (decline?.response) return {...decline.response};
+    }
   }
   const specials = choices.filter(e => label(e).startsWith('Special summon'));
   const normals = choices.filter(e => label(e).startsWith('Summon ·'));
@@ -516,7 +550,19 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   // popping — otherwise it pops itself/your own spells (see floater rule).
   // Exceptions: it was already active this duel and bounced back to hand, or
   // there is a good pop target (opponent's Spell/Trap, or your own floater).
-  const nameOf = code => String(cardData?.get(Number(code))?.name || '');
+  const skullSummonEffectFromHand = code => nameOf(code) === 'Skull Archfiend of Chaos'
+    && handCodes.some(handCode => Number(handCode) === Number(code))
+    && /if this card is in your hand or (?:the )?graveyard/.test(descOf(cardData, code));
+  const chosenHandSkullActivation = chosenEntry && activates.includes(chosenEntry)
+    && skullSummonEffectFromHand(chosenEntry.code);
+  if (chosenHandSkullActivation) {
+    // Its self-Summon effect is only allowed from the GY. Decline the optional
+    // hand activation even if the base CPU selected it; the same effect stays
+    // available when its source is in the Graveyard.
+    const decline = choices.find(e => e.response && e.response.type === 8 && e.response.index == null)
+      || choices.find(e => e.response && /^(?:do not activate|don't activate|decline|cancel|skip)/i.test(label(e)));
+    return decline ? {...decline.response} : {type: 8, index: null};
+  }
   const pendingHarpieLadySummon = [...normals, ...specials].some(e => /harpie lady/i.test(nameOf(e.code)));
   const hasPopTarget = (field.enemySpellCodes || []).length > 0
     || (field.activeSpellCodes || []).some(c => floatScore(c, cardData) > 0);
@@ -531,7 +577,11 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   //    especially with an empty field against enemy monsters — e.g. Elegant
   //    Tri-Mirror with no monsters out. Skipped only if the CPU already chose
   //    a (non-duplicate) Activate; does not require matching the chosen entry.
-  const activateCandidates = activates.filter(e => !dupField(e) && !selfPopRisk(e));
+  const activateCandidates = activates.filter(e => !dupField(e) && !selfPopRisk(e)
+    && !skullSummonEffectFromHand(e.code)
+    && !(nameOf(e.code) === 'Griffoh' && /set (?:1|one) quick-play spell or trap/i.test(descOf(cardData, e.code))
+      && /light and darkness ritual/i.test(descOf(cardData, e.code))
+      && Number(plan?.griffohSetTargets || 0) < 1));
   if (activateCandidates.length) {
     const pendulumScale = e => !!plan?.pendulumReady && plan.scaleCodes?.has(Number(e.code));
     const plannedActivationScore = e => activationScore(e.code) + (pendulumScale(e) ? 260 : 0);

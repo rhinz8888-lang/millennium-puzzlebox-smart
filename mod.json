@@ -2,14 +2,56 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.31",
+  "version": "1.37",
   "author": "rhinz8888-lang",
-  "description": "Adds run-aware deck planning and a visible in-duel Smart toggle, plus summon/Pendulum synergy, removal timing and attack safeguards for Millennium Puzzlebox CPU decisions.",
+  "description": "Adds run-aware deck planning, a visible in-duel Smart toggle, summon/Pendulum improvements, removal timing, attack safeguards, and battle-position support for Yubel - The Loving Defender Forever.",
   "separateSave": false,
   "requires": [],
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.37",
+      "date": "2027-01-02",
+      "notes": [
+        "Switch Yubel - The Loving Defender Forever from face-up Defense Position to Attack Position when its battle effect can damage and banish an opposing monster."
+      ]
+    },
+    {
+      "version": "1.36",
+      "date": "2027-01-02",
+      "notes": [
+        "Remove the forced Tribute Summon fallback so a pass decision is not changed into an unnecessary Tribute Summon; preserve monsters for Fusion lines."
+      ]
+    },
+    {
+      "version": "1.35",
+      "date": "2027-01-02",
+      "notes": [
+        "Take a legal Tribute Summon instead of passing to Battle or ending the turn when no lower-cost Normal Summon is available."
+      ]
+    },
+    {
+      "version": "1.34",
+      "date": "2027-01-02",
+      "notes": [
+        "Leave Ritual Summon material selections to the engine; skip the generic hand-material swap on ritual prompts to avoid rejected responses."
+      ]
+    },
+    {
+      "version": "1.33",
+      "date": "2027-01-02",
+      "notes": [
+        "Decline Skull Archfiend of Chaos's self-Special-Summon effect while it is in the hand; keep the Graveyard activation available."
+      ]
+    },
+    {
+      "version": "1.32",
+      "date": "2027-01-02",
+      "notes": [
+        "Never use Griffoh's damage-shield mode. Only activate Griffoh when a matching Light and Darkness Ritual Quick-Play Spell/Trap remains in the current Main Deck, then choose its Deck-set mode."
+      ]
+    },
     {
       "version": "1.31",
       "date": "2027-01-02",
