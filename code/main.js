@@ -42,7 +42,7 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.38'; // keep in sync with mod.json
+const MOD_VERSION = '1.39'; // keep in sync with mod.json
 const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
@@ -483,6 +483,15 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   if (materialSwap) return materialSwap;
   const floaterSwap = preferFloaterDestroy(decision, promptSelects, cardData);
   if (floaterSwap) return floaterSwap;
+  // When a Fusion effect is resolving and the Extra Deck choices include
+  // Yubel - The Loving Defender Forever, select it even though its printed
+  // ATK is 0; its Fusion burn and battle effect make it a high-value target.
+  if (/fusion summon/.test(effectText) && Number.isInteger(decision?.index)) {
+    const yubelIndex = promptSelects.findIndex(card =>
+      String(cardData?.get(Number(card?.code))?.name || '') === 'Yubel - The Loving Defender Forever'
+      && /fusion/i.test(typeOf(cardData, card?.code)));
+    if (yubelIndex >= 0 && yubelIndex !== decision.index) return {...decision, index: yubelIndex};
+  }
   if (!Array.isArray(choices) || !choices.length) return null;
   const label = e => String(e?.label || '');
   const nameOf = code => String(cardData?.get(Number(code))?.name || '');
@@ -657,6 +666,14 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     const choseActivate = chosenEntry && label(chosenEntry).startsWith('Activate') && !chosenBadFieldActivate;
     const mainSpecials = specials.filter(e => !isExtraDeck(e.code));
     const extraSpecials = specials.filter(e => isExtraDeck(e.code));
+    // This Fusion has 0 printed ATK, so generic Extra Deck scoring misses its
+    // material-based burn and its battle damage/banish effect. If the engine
+    // offers it as a legal Special Summon, take the Yubel Fusion line before
+    // other summon choices (unless the CPU already chose an activation).
+    const yubelForever = extraSpecials.find(e =>
+      nameOf(e.code) === 'Yubel - The Loving Defender Forever'
+      && /fusion/i.test(typeOf(cardData, e.code)));
+    if (yubelForever && !choseActivate) return {...yubelForever.response};
     const pool = mainSpecials.length ? mainSpecials : extraSpecials.filter(e => !linkForbidden(e.code) && extraWorth(e.code, cardData, handCodes, field));
     if (pool.length && (!choseActivate || SMART.specialBeforeActivate)) {
       const scoreOf = e => (mainSpecials.length ? combo(e.code) : adjScore(e.code))

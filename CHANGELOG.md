@@ -1,3 +1,6 @@
+## 1.39
+- Prioritize legal Special Summons and Fusion target selection for Yubel - The Loving Defender Forever, whose Fusion burn and battle effect are undervalued by its 0 printed ATK.
+
 ## 1.38
 - Prioritize Samsara D Lotus's Tribute effect in Main Phase when its legal activation can Special Summon a Yubel monster from the Deck.
 
@@ -233,6 +236,7 @@
   (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
   Summons when offered, and re-picks Normal Summons by combo score
   (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
+
 
 
 

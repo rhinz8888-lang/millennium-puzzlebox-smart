@@ -24,7 +24,7 @@ Overrides the base game's Millennium Puzzlebox relic
   8. only makes Link/Xyz/Synchro/Fusion Summons that actually gain
      advantage (combo score, lethal, or a real ATK jump) -- otherwise it
      keeps its board and Normal Summons / attacks instead.
-See CHANGELOG.md for version history (current: 1.38).
+See CHANGELOG.md for version history (current: 1.39).
 An Auto toggle appears in the right-side duel controls even if the base game Auto button is unavailable. It turns Puzzlebox Smart decisions on or off and remembers the choice between duels. The strategy itself applies when the Millennium Puzzlebox relic is active. For effects that ask for a hand discard, the CPU prefers cards with useful Graveyard triggers; it also prioritizes legal self-Special Summon effects that reveal a Spell, uses Skull Archfiend of Chaos's self-Summon effect only from the Graveyard, uses Griffoh's Quick Effect only to Set a Ritual Quick-Play Spell/Trap (never its damage-shield mode), and prioritizes Pre-Preparation of Rites.
 Diagnostics: if a duel freezes/repeats a prompt, a log dialog pops up
 (screenshot it) and puzzlebox-smart-log.txt downloads (also in
@@ -45,4 +45,7 @@ reinstall the zip from the Mods menu.
 
 
 The CPU now prioritizes Samsara D Lotus's legal Tribute effect to summon Yubel from the Deck during Main Phase.
+
+
+The CPU prioritizes a legal Yubel - The Loving Defender Forever Fusion Summon and selects it over other targets when a Fusion effect offers it.
 
