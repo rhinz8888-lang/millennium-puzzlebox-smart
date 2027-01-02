@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.17",
+  "version": "1.18",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,13 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.18",
+      "date": "2027-01-02",
+      "notes": [
+        "Diagnostics: records a game-state log of every Puzzlebox prompt (prompt type/selects, snapshot zones and LP, vanilla decision, smart override, final decision, stuck counter). Kept in localStorage key millennium-puzzlebox-smart-log; when the stuck-prompt guard fires, puzzlebox-smart-log.txt downloads automatically. Send that file when reporting a freeze. Disable with logState: false in the SMART settings."
+      ]
+    },
     {
       "version": "1.17",
       "date": "2027-01-02",

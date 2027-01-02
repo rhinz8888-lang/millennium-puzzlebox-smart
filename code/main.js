@@ -27,11 +27,73 @@ const SMART = {
   tributePenalty: 10000,      // subtract this per Tribute required from a Normal Summon's score: non-Tribute > 1-Tribute > 2-Tribute
   specialScoreBonus: 0,       // flat bonus in combo scoring for Special Summons
   debug: false,               // true: toast whenever an override fires (diagnostics)
+  logState: true,             // true: record game-state log (prompt + decisions) for debugging stuck prompts
+  logDownloadOnStuck: true,   // true: download puzzlebox-smart-log.txt when the stuck-prompt guard fires
 };
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.17'; // keep in sync with mod.json
+const MOD_VERSION = '1.18'; // keep in sync with mod.json
+
+// ---- Game-state diagnostic log -------------------------------------------
+// Ring buffer (max 400 lines) of one JSON line per Puzzlebox auto() call:
+// prompt, selectable cards, snapshot zones/LP, the vanilla decision, any
+// smart override, the final decision actually returned, and the stuck-loop
+// counter. Flushed to localStorage key 'millennium-puzzlebox-smart-log'
+// every 10 entries and immediately when a stuck prompt is detected (which
+// also downloads puzzlebox-smart-log.txt). In the browser console:
+// __puzzleboxSmart.download() re-downloads it at any time.
+export const smartLog = [];
+export function flushSmartLog() {
+  try { localStorage.setItem('millennium-puzzlebox-smart-log', smartLog.join('\n')); } catch {}
+}
+export function downloadSmartLog() {
+  flushSmartLog();
+  try {
+    const url = URL.createObjectURL(new Blob([smartLog.join('\n')], {type: 'text/plain'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'puzzlebox-smart-log.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return true;
+  } catch { return false; }
+}
+export function logSmart(entry) {
+  if (!SMART.logState) return;
+  try {
+    smartLog.push(JSON.stringify({t: new Date().toISOString(), ...entry}));
+    if (smartLog.length > 400) smartLog.shift();
+    if (smartLog.length % 10 === 0) flushSmartLog();
+  } catch {}
+}
+export function summarizeSnap(snap) {
+  if (!snap) return null;
+  const side = p => {
+    const s = snap.players?.[p] || {};
+    const codes = list => (list || []).filter(Boolean).map(c => c.code);
+    return {
+      hand: codes(s.hand),
+      mons: (s.monsters || []).map(c => c ? [c.code, c.position] : null),
+      spells: codes(s.spells),
+      grave: codes(s.grave).slice(0, 20),
+      banished: codes(s.banished).slice(0, 20),
+      deck: s.deck,
+    };
+  };
+  return {turn: snap.turn, phase: snap.phase, lp: snap.lp, p0: side(0), p1: side(1), finished: snap.finished};
+}
+export function summarizePrompt(m, promptSelects, choices) {
+  return {
+    type: m?.type, player: m?.player, code: m?.code, hint: m?.hint, min: m?.min, max: m?.max,
+    selects: (promptSelects || []).slice(0, 20).map(c => ({code: c?.code, loc: c?.location, seq: c?.sequence, ctrl: c?.controller})),
+    summons: (m?.summons || []).map(c => c?.code),
+    specials: (m?.special_summons || []).map(c => c?.code),
+    monsterSets: (m?.monster_sets || []).map(c => c?.code),
+    activates: (m?.activates || []).map(c => c?.code),
+    choices: (choices || []).slice(0, 40).map(e => ({label: String(e?.label || '').slice(0, 60), response: e?.response, code: e?.code})),
+  };
+}
 
 const descOf = (cardData, code) => String(cardData?.get(Number(code))?.desc || '').toLowerCase();
 const atkOf = (cardData, code) => Number(cardData?.get(Number(code))?.atk || 0);
@@ -482,14 +544,18 @@ export default async function main(api) {
         || (promptSelects.length > 0 && Number.isInteger(decision?.index));
       const choices = this.choices?.(m);
       const hasActivateChoice = choices?.some(e => String(e?.label || '').startsWith('Activate'));
+      let snapForLog = null;
+      if (SMART.logState) { try { snapForLog = this.snapshot?.(); } catch {} }
+      const logEntry = extra => logSmart({v: MOD_VERSION, snap: summarizeSnap(snapForLog),
+        prompt: summarizePrompt(m, promptSelects, choices), decision, ...extra});
       // Idle prompts, material picks, and chain prompts with an activation
       // available (e.g. Amazoness Dramatic Rescue bouncing a monster).
-      if (!isIdle && !isMaterialPick && !hasActivateChoice) return decision;
-      if (!choices?.length && !isMaterialPick) return decision;
+      if (!isIdle && !isMaterialPick && !hasActivateChoice) { logEntry({path: 'early:not-idle/material/activate', final: decision}); return decision; }
+      if (!choices?.length && !isMaterialPick) { logEntry({path: 'early:no-choices', final: decision}); return decision; }
       let handCodes = [];
       let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0, activeSpellCodes: [], enemySpellCodes: [], seenFieldSpellCodes: []};
       try {
-        const snap = this.snapshot?.();
+        const snap = snapForLog || this.snapshot?.();
         handCodes = (snap?.players?.[0]?.hand || []).map(c => c?.code).filter(Boolean);
         const ownMons = (snap?.players?.[0]?.monsters || []).filter(Boolean);
         const enemyMons = (snap?.players?.[1]?.monsters || []).filter(Boolean);
@@ -513,6 +579,7 @@ export default async function main(api) {
         try { api.toast('Puzzlebox Smart: override'); } catch {}
       }
       let finalDecision = smart || decision;
+      let stuckForced = false;
       // Stuck-prompt guard: same prompt + same decision three times in a row
       // means the engine is rejecting it and re-asking (e.g. a discard pick
       // for a Special Summon). Force a different pick so the duel advances.
@@ -523,20 +590,28 @@ export default async function main(api) {
         if (sig === stuckSig) stuckCount++; else { stuckSig = sig; stuckCount = 1; }
         if (stuckCount >= 3) {
           const alt = stuckAlternative(finalDecision, promptSelects, choices);
-          if (alt) { stuckSig = ''; stuckCount = 0; finalDecision = alt; }
+          if (alt) { stuckSig = ''; stuckCount = 0; finalDecision = alt; stuckForced = true; }
         }
       } catch {}
+      logEntry({path: 'smart', smart: smart || null, stuckCount, stuckForced, final: finalDecision});
+      if (stuckForced) {
+        flushSmartLog();
+        if (SMART.logDownloadOnStuck && downloadSmartLog()) {
+          try { api.toast('Puzzlebox Smart: stuck prompt detected — puzzlebox-smart-log.txt downloaded'); } catch {}
+        }
+      }
       return finalDecision;
     } catch { return decision; }
   };
   MobileDuel.prototype.auto.__smartPuzzlebox = true;
+  try { globalThis.__puzzleboxSmart = {log: smartLog, download: downloadSmartLog, flush: flushSmartLog}; } catch {}
   if (SMART.debug) { try { api.toast('Puzzlebox Smart: loaded'); } catch {} }
   // One-time-per-version popup: seeing it proves the mod is trusted and running.
   try {
     const key = `millennium-puzzlebox-smart-seen-${MOD_VERSION}`;
     if (!localStorage.getItem(key)) {
       localStorage.setItem(key, '1');
-      api.dialog?.('Millennium Puzzlebox Smart', `<p><b>v${MOD_VERSION} is installed, trusted and running.</b></p><p>While the Millennium Puzzlebox relic is active, the CPU will play your duel smarter: free Special Summons first, combo Spells before Tribute Summons, Tribute Summons last, Enabler-first Normal Summons, Synchro over mindless Links, and no wasted duplicate Field Spells.</p><p>If you ever update and this popup does not appear, click <b>Trust</b> for this mod in the Mods menu — untrusted code does not run.</p>`);
+      api.dialog?.('Millennium Puzzlebox Smart', `<p><b>v${MOD_VERSION} is installed, trusted and running.</b></p><p>While the Millennium Puzzlebox relic is active, the CPU will play your duel smarter: free Special Summons first, combo Spells before Tribute Summons, Tribute Summons last, Enabler-first Normal Summons, Synchro over mindless Links, and no wasted duplicate Field Spells.</p><p><b>Diagnostics:</b> this mod records a game-state log (localStorage key <code>millennium-puzzlebox-smart-log</code>). If a prompt ever sticks/repeats, <code>puzzlebox-smart-log.txt</code> downloads automatically — send that file when reporting a freeze.</p><p>If you ever update and this popup does not appear, click <b>Trust</b> for this mod in the Mods menu — untrusted code does not run.</p>`);
     }
   } catch {}
   return true;

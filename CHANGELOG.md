@@ -1,5 +1,19 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.18
+- Diagnostics: added a game-state log (`logState`, on by default). Every
+  Puzzlebox `auto()` call appends one JSON line — timestamp, prompt
+  (type/code/selects/summons/specials/activates/choices), snapshot
+  (turn/phase/LP, both players' hand/monsters/spells/grave/banished/deck
+  counts), the vanilla decision, the smart override (if any), the final
+  decision returned, and the stuck-prompt counter. The last 400 lines
+  are kept in a ring buffer and flushed to localStorage key
+  `millennium-puzzlebox-smart-log`. When the stuck-prompt guard fires,
+  `puzzlebox-smart-log.txt` downloads automatically — attach that file
+  to freeze reports. In the console, `__puzzleboxSmart.download()`
+  re-downloads it on demand. Set `logState: false` in the SMART block
+  to turn it off.
+
 ## 1.17
 - Fix: the duel could freeze, repeating the same prompt with nothing
   happening (seen on the "Discard · Hand" prompt for Dark Magician Girl
