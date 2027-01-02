@@ -42,7 +42,7 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.28'; // keep in sync with mod.json
+const MOD_VERSION = '1.29'; // keep in sync with mod.json
 const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
@@ -442,7 +442,13 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   };
   const activationScore = code => {
     const d = descOf(cardData, code);
-    let score = combo(code);
+    // Some hand monsters have an optional Quick Effect that Special Summons
+    // themselves after revealing a card (for example, Pharaoh's Servant
+    // reveals a Spell). If the game offers that activation, its condition is
+    // already legal; make this free body a clear priority over pass/weak plays.
+    const selfSummonFromHand = /reveal (?:1|one) spell in your hand/.test(d)
+      && /special summon this card from your hand/.test(d);
+    let score = combo(code) + (selfSummonFromHand ? 520 : 0);
     const monsters = (field.enemyMons || []).filter(Boolean);
     const spells = field.enemySpellCodes || [];
     const removesMonster = /destroy|banish|return/.test(d) && /monster|card/.test(d);

@@ -1,5 +1,8 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.29
+- Prioritize Dark Magician, the Pharaoh's Servant's legal hand effect that reveals a Spell to Special Summon itself.
+
 ## 1.28
 - Prefer cards with useful Graveyard effects as discard costs. For Mind Shuffle, Skull Archfiend of Chaos is selected over a Ritual monster the CPU should preserve.
 

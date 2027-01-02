@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.28",
+  "version": "1.29",
   "author": "rhinz8888-lang",
   "description": "Adds run-aware deck planning and a visible in-duel Smart toggle, plus summon/Pendulum synergy, removal timing and attack safeguards for Millennium Puzzlebox CPU decisions.",
   "separateSave": false,
@@ -10,6 +10,14 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.29",
+      "date": "2027-01-02",
+      "notes": [
+        "Prioritize legal hand effects that reveal a Spell to Special Summon themselves, including Dark Magician, the Pharaoh's Servant.",
+        "Keep the v1.28 Graveyard-value discard preference and previous CPU/UI improvements."
+      ]
+    },
     {
       "version": "1.28",
       "date": "2027-01-02",
