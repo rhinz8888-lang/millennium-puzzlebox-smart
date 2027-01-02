@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.30",
+  "version": "1.31",
   "author": "rhinz8888-lang",
   "description": "Adds run-aware deck planning and a visible in-duel Smart toggle, plus summon/Pendulum synergy, removal timing and attack safeguards for Millennium Puzzlebox CPU decisions.",
   "separateSave": false,
@@ -10,6 +10,14 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.31",
+      "date": "2027-01-02",
+      "notes": [
+        "Give legal Pre-Preparation of Rites activations strong priority so the Ritual Spell/Monster search is not skipped for a weaker activation.",
+        "Keep Griffoh, Pharaoh's Servant, discard-value, Auto-toggle, and deck-planning improvements."
+      ]
+    },
     {
       "version": "1.30",
       "date": "2027-01-02",

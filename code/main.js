@@ -42,7 +42,7 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.30'; // keep in sync with mod.json
+const MOD_VERSION = '1.31'; // keep in sync with mod.json
 const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
@@ -450,7 +450,10 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
       && /special summon this card from your hand/.test(d);
     const setRitualQuickPlay = /set (?:1|one) quick-play spell or trap/.test(d)
       && /from your deck/.test(d) && /light and darkness ritual/.test(d);
-    let score = combo(code) + (selfSummonFromHand ? 520 : 0) + (setRitualQuickPlay ? 620 : 0);
+    const prePreparation = String(cardData?.get(Number(code))?.name || '') === 'Pre-Preparation of Rites'
+      && /ritual spell/.test(d) && /ritual monster/.test(d);
+    let score = combo(code) + (selfSummonFromHand ? 520 : 0)
+      + (setRitualQuickPlay ? 620 : 0) + (prePreparation ? 900 : 0);
     const monsters = (field.enemyMons || []).filter(Boolean);
     const spells = field.enemySpellCodes || [];
     const removesMonster = /destroy|banish|return/.test(d) && /monster|card/.test(d);

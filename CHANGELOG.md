@@ -1,5 +1,8 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.31
+- Strongly prioritize legal Pre-Preparation of Rites activations so its Ritual Spell/Monster search is not skipped for a weaker activation.
+
 ## 1.30
 - Prioritize Griffoh's Quick Effect and its Deck-set mode for a Light and Darkness Ritual Quick-Play Spell/Trap.
 
