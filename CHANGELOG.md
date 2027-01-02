@@ -1,5 +1,19 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.17
+- Fix: the duel could freeze, repeating the same prompt with nothing
+  happening (seen on the "Discard · Hand" prompt for Dark Magician Girl
+  the Magician's Apprentice's Special Summon). Added a stuck-prompt
+  guard in the Puzzlebox wrapper: if the engine re-asks the exact same
+  prompt with the exact same decision three times in a row, the mod
+  forces a different pick (next selectable card / next choice) so the
+  duel advances instead of looping.
+- Costly Special Summons are now detected when the cost comes after the
+  words "Special Summon" (e.g. "You can Special Summon this card from
+  your hand by discarding 1 card") — they rank below free Special
+  Summons again. The material-swap also no longer treats a missing
+  location as "not in hand".
+
 ## 1.16
 - Tribute Summons rank last: each Tribute required subtracts
   `tributePenalty` (10000, in the SMART settings) from the Normal Summon

@@ -31,7 +31,7 @@ const SMART = {
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.16'; // keep in sync with mod.json
+const MOD_VERSION = '1.17'; // keep in sync with mod.json
 
 const descOf = (cardData, code) => String(cardData?.get(Number(code))?.desc || '').toLowerCase();
 const atkOf = (cardData, code) => Number(cardData?.get(Number(code))?.atk || 0);
@@ -79,6 +79,34 @@ export function comboScore(code, cardData, handCodes = []) {
   return score;
 }
 
+// Anti-loop fallback: if the engine re-asks the exact same prompt with the
+// exact same decision (e.g. a discard pick it keeps rejecting), return a
+// different legal-looking pick so the duel advances instead of repeating.
+export function stuckAlternative(decision, promptSelects, choices) {
+  if (!decision) return null;
+  const selects = Array.isArray(promptSelects) ? promptSelects : [];
+  const key = Array.isArray(decision.indicies) ? 'indicies' : Array.isArray(decision.indices) ? 'indices' : null;
+  if (key && selects.length > decision[key].length) {
+    const taken = new Set(decision[key]);
+    const result = decision[key].map(i => {
+      let n = (Number(i) + 1) % selects.length;
+      while (taken.has(n)) n = (n + 1) % selects.length;
+      taken.add(n);
+      return n;
+    });
+    return {...decision, [key]: result};
+  }
+  if (Number.isInteger(decision.index) && selects.length > 1) {
+    return {...decision, index: (decision.index + 1) % selects.length};
+  }
+  if (Array.isArray(choices) && choices.length > 1) {
+    const cur = JSON.stringify(decision);
+    const alt = choices.find(e => e.response && JSON.stringify(e.response) !== cur);
+    if (alt) return {...alt.response};
+  }
+  return null;
+}
+
 // Decide whether to override the CPU's answer. Returns a response object
 // ({type, action, index}) or null to keep the original decision.
 const LOC_HAND = 2; // LOCATION_HAND in duel prompts
@@ -117,7 +145,7 @@ export function preferHandMaterials(decision, promptSelects, cardData = new Map(
       result.forEach((selIdx, pos) => {
         const sel = promptSelects[selIdx];
         if (!sel) return;
-        if (sel.location !== LOC_HAND) {
+        if (sel.location !== undefined && sel.location !== LOC_HAND) {
           const alt = promptSelects.findIndex((c, i) => !chosen.has(i) && i !== selIdx && c.code === sel.code && c.location === LOC_HAND);
           if (alt >= 0) { chosen.delete(selIdx); chosen.add(alt); result[pos] = alt; changed = true; return; }
         }
@@ -276,6 +304,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
     const d = descOf(cardData, code);
     if (!/special summon/.test(d)) return false;
     return /(discard|tribute|pay \d+ [^.]*?life points)[^.]*special summon/.test(d)
+      || /special summon[^.]*\bby (discarding|tributing|paying|returning)\b/.test(d)
       || /return (it|that|the targeted|1 [^.]*?you control) [^.]*?(to the hand|to your hand|to the extra deck|into the deck)/.test(d)
       || /return it to/.test(d);
   };
@@ -442,6 +471,7 @@ export default async function main(api) {
   };
 
   const seenFieldSpells = new Set(); // Field Spell codes seen face-up earlier this duel (bounced-back detection)
+  let stuckSig = '', stuckCount = 0; // identical prompt+decision repeats (engine re-asking)
   MobileDuel.prototype.auto = function (m = this.pending) {
     const decision = originalAuto.call(this, m);
     try {
@@ -482,7 +512,21 @@ export default async function main(api) {
       if (smart && SMART.debug) {
         try { api.toast('Puzzlebox Smart: override'); } catch {}
       }
-      return smart || decision;
+      let finalDecision = smart || decision;
+      // Stuck-prompt guard: same prompt + same decision three times in a row
+      // means the engine is rejecting it and re-asking (e.g. a discard pick
+      // for a Special Summon). Force a different pick so the duel advances.
+      try {
+        const sig = [m.type, m.player, m.code,
+          promptSelects.map(c => [c?.code, c?.sequence, c?.location].join(':')).join(','),
+          JSON.stringify(finalDecision)].join('|');
+        if (sig === stuckSig) stuckCount++; else { stuckSig = sig; stuckCount = 1; }
+        if (stuckCount >= 3) {
+          const alt = stuckAlternative(finalDecision, promptSelects, choices);
+          if (alt) { stuckSig = ''; stuckCount = 0; finalDecision = alt; }
+        }
+      } catch {}
+      return finalDecision;
     } catch { return decision; }
   };
   MobileDuel.prototype.auto.__smartPuzzlebox = true;
