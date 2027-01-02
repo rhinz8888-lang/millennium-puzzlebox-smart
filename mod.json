@@ -2,21 +2,21 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.26",
+  "version": "1.27",
   "author": "rhinz8888-lang",
-  "description": "Adds run-aware Main/Extra Deck planning, summon and Pendulum synergy, removal timing and attack safeguards to Millennium Puzzlebox CPU decisions. Only affects player 0 while the Puzzlebox relic is active.",
+  "description": "Adds run-aware deck planning and a visible in-duel Smart toggle, plus summon/Pendulum synergy, removal timing and attack safeguards for Millennium Puzzlebox CPU decisions.",
   "separateSave": false,
   "requires": [],
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
     {
-      "version": "1.26",
+      "version": "1.27",
       "date": "2027-01-02",
       "notes": [
         "Add a run-aware Puzzlebox planner that reads the current Main and Extra Deck at each duel start, so cards acquired during a run affect combo and summon choices.",
         "Improve Pendulum scale setup, extra-deck combo planning, removal timing and target choice; avoid direct attacks into a face-up Tornado Wall.",
-        "Register the Smart auto wrapper with cooperative CPU mods, including Rogue Duelist Expanded 4.0.2."
+        "Show a standalone Smart toggle during duels even when the game's Auto button is unavailable or the Puzzlebox relic is not currently active."
       ]
     },
     {

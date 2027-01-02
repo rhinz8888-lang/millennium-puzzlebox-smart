@@ -1,5 +1,8 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.27
+- Add a standalone in-duel Auto toggle to the right-side controls. It appears even when the base game Auto button is unavailable and independently switches Puzzlebox Smart decisions on or off.
+
 ## 1.26
 - Build a run-aware plan from the current Main and Extra Deck at every duel start. New cards acquired during a run are included in the next duel's synergy scoring.
 - Improve Pendulum scale setup and choose Main Deck summon enablers that support available Xyz/Synchro lines.

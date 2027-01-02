@@ -42,7 +42,7 @@ try {
 } catch {}
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.26'; // keep in sync with mod.json
+const MOD_VERSION = '1.27'; // keep in sync with mod.json
 const duelStrategies = new WeakMap();
 
 // ---- Game-state diagnostic log -------------------------------------------
@@ -715,20 +715,28 @@ export default async function main(api) {
   };
   const syncSmartToggle = () => {
     try {
+      const tools = document.querySelector('.duel .duel-tools.duel-tools-right');
       const base = document.querySelector('.duel .duel-tools.duel-tools-right > .autobattle-button[data-do="toggle-autobattle"]');
       const old = document.querySelector('.duel .puzzlebox-smart-toggle');
-      if (!base || !puzzleboxActive()) { old?.remove(); return; }
-      const button = old || base.cloneNode(false);
+      if (!tools) { old?.remove(); return; }
+      const button = old || (base ? base.cloneNode(false) : document.createElement('button'));
       if (!old) {
+        button.type = 'button';
         button.removeAttribute('data-do');
         button.disabled = false;
+        button.classList.add('duel-square-button');
         button.classList.remove('autobattle-button');
         button.classList.add('puzzlebox-smart-toggle');
         button.setAttribute('data-puzzlebox-smart-toggle', '');
-        button.textContent = 'Smart';
+        button.textContent = 'Auto';
         button.style.width = 'auto';
         button.style.minWidth = 'clamp(34px, 6.4vmin, 46px)';
+        button.style.height = 'auto';
+        button.style.minHeight = 'clamp(34px, 6.4vmin, 46px)';
         button.style.padding = '0 4px';
+        button.style.display = 'inline-grid';
+        button.style.placeItems = 'center';
+        button.style.borderRadius = '8px';
         button.style.fontSize = 'clamp(10px, 1.9vmin, 14px)';
         button.addEventListener('click', event => {
           event.preventDefault();
@@ -738,11 +746,13 @@ export default async function main(api) {
           syncSmartToggle();
           try { api.toast(`Puzzlebox Smart: ${SMART_ENABLED ? 'On' : 'Off'}`); } catch {}
         });
-        base.insertAdjacentElement('afterend', button);
       }
+      if (base && base.parentElement === tools) {
+        if (button.previousElementSibling !== base) base.insertAdjacentElement('afterend', button);
+      } else if (button.parentElement !== tools) tools.appendChild(button);
       button.setAttribute('aria-pressed', String(SMART_ENABLED));
-      button.setAttribute('aria-label', `Puzzlebox Smart ${SMART_ENABLED ? 'on' : 'off'}; click to turn ${SMART_ENABLED ? 'off' : 'on'}`);
-      button.title = `Puzzlebox Smart: ${SMART_ENABLED ? 'On' : 'Off'}`;
+      button.setAttribute('aria-label', `Puzzlebox Auto ${SMART_ENABLED ? 'on' : 'off'}; click to turn ${SMART_ENABLED ? 'off' : 'on'}. Applies when Millennium Puzzlebox is active.`);
+      button.title = `Puzzlebox Auto: ${SMART_ENABLED ? 'On' : 'Off'} (used when Millennium Puzzlebox is active)`;
       button.style.borderColor = SMART_ENABLED ? '#bcdff6' : '';
       button.style.color = SMART_ENABLED ? '#bcdff6' : '';
       button.style.opacity = SMART_ENABLED ? '1' : '0.75';
