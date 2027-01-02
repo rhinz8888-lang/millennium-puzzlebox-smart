@@ -1,5 +1,13 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.16
+- Tribute Summons rank last: each Tribute required subtracts
+  `tributePenalty` (10000, in the SMART settings) from the Normal Summon
+  score, so any non-Tribute Normal Summon beats a 1-Tribute Summon (Level
+  5–6), which beats a 2-Tribute Summon (Level 7+). A Tribute Summon is
+  only picked when no lower-cost Normal Summon is offered, and it never
+  overrides a Set/pass decision.
+
 ## 1.15
 - Set Traps before passing: when the CPU would Set/pass/go to Battle
   while a useful Trap (battle/destroy/banish/negate/bounce/Special

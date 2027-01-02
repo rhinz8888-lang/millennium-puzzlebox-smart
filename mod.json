@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.15",
+  "version": "1.16",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,13 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.16",
+      "date": "2027-01-02",
+      "notes": [
+        "Tribute Summons rank last: each Tribute required subtracts tributePenalty (10000) from the Normal Summon score, so any non-Tribute Normal Summon beats a 1-Tribute Summon, which beats a 2-Tribute Summon (Level 7+). Tributes are only chosen when no lower-cost Normal Summon is offered, and never override Set/pass."
+      ]
+    },
     {
       "version": "1.15",
       "date": "2027-01-01",

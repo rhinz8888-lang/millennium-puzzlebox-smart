@@ -24,13 +24,14 @@ const SMART = {
   extraDeckAtkJump: 600,      // ...or its ATK beats your strongest monster by at least this (lethal always counts)
   linkPenaltyPerRating: 150,  // Link Summons consume materials: subtract this per extra Link Rating from their score
   synchroXyzBonus: 75,        // Synchro/Xyz Summons get this score bonus (setup already invested)
+  tributePenalty: 10000,      // subtract this per Tribute required from a Normal Summon's score: non-Tribute > 1-Tribute > 2-Tribute
   specialScoreBonus: 0,       // flat bonus in combo scoring for Special Summons
   debug: false,               // true: toast whenever an override fires (diagnostics)
 };
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.14'; // keep in sync with mod.json
+const MOD_VERSION = '1.16'; // keep in sync with mod.json
 
 const descOf = (cardData, code) => String(cardData?.get(Number(code))?.desc || '').toLowerCase();
 const atkOf = (cardData, code) => Number(cardData?.get(Number(code))?.atk || 0);
@@ -197,6 +198,13 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   const activates = choices.filter(e => label(e).startsWith('Activate'));
   const chosenEntry = choices.find(e => e.response && decision
     && e.response.type === decision.type && e.response.action === decision.action && e.response.index === decision.index);
+  // Tribute Summons rank last: every Tribute required subtracts
+  // SMART.tributePenalty, so any non-Tribute Normal Summon beats a
+  // 1-Tribute Summon, which beats a 2-Tribute Summon (Level 7+). A Tribute
+  // Summon is only picked when no lower-cost Normal Summon is offered.
+  const tributeCount = code => { const lvl = levelOf(cardData, code); return lvl >= 7 ? 2 : lvl >= 5 ? 1 : 0; };
+  const normalScore = e => comboScore(e.code, cardData, handCodes) - tributeCount(e.code) * SMART.tributePenalty;
+  const bestNormal = () => normals.reduce((a, b) => normalScore(b) > normalScore(a) ? b : a);
 
   // Duplicate Field Spell already face-up on your side: never (re)activate it.
   const isFieldSpell = code => {
@@ -313,8 +321,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   //     don't waste it — Normal Summon instead, else go to Battle.
   if (chosenBadFieldActivate) {
     if (normals.length) {
-      const best = normals.reduce((a, b) =>
-        comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+      const best = bestNormal();
       return {...best.response};
     }
     const battle = choices.find(e => label(e).startsWith('Enter battle phase'));
@@ -327,8 +334,7 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   //     instead — Normal Summon the best available monster, else go to Battle.
   if (chosenBadExtra) {
     if (normals.length) {
-      const best = normals.reduce((a, b) =>
-        comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+      const best = bestNormal();
       return {...best.response};
     }
     const battle = choices.find(e => label(e).startsWith('Enter battle phase'));
@@ -339,10 +345,9 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
 
   // 2) Combo Normal Summon: re-pick among the offered Normal Summons.
   if (SMART.comboNormalSummon && normals.length > 1 && chosenEntry && label(chosenEntry).startsWith('Summon ·')) {
-    const best = normals.reduce((a, b) =>
-      comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
+    const best = bestNormal();
     if (best.response !== chosenEntry.response
-      && comboScore(best.code, cardData, handCodes) <= comboScore(chosenEntry.code, cardData, handCodes)) return null;
+      && normalScore(best) <= normalScore(chosenEntry)) return null;
     return {...best.response};
   }
 
@@ -352,9 +357,8 @@ export function smartDecision(decision, choices, cardData, handCodes = [], field
   if (SMART.comboNormalSummon && normals.length && chosenEntry) {
     const l = label(chosenEntry);
     if (l.startsWith('Set ·') || l.startsWith('Enter battle phase') || l.startsWith('End turn')) {
-      const best = normals.reduce((a, b) =>
-        comboScore(b.code, cardData, handCodes) > comboScore(a.code, cardData, handCodes) ? b : a);
-      if (comboScore(best.code, cardData, handCodes) >= SMART.normalOverSetScore) return {...best.response};
+      const best = bestNormal();
+      if (normalScore(best) >= SMART.normalOverSetScore) return {...best.response};
     }
   }
 
@@ -488,7 +492,7 @@ export default async function main(api) {
     const key = `millennium-puzzlebox-smart-seen-${MOD_VERSION}`;
     if (!localStorage.getItem(key)) {
       localStorage.setItem(key, '1');
-      api.dialog?.('Millennium Puzzlebox Smart', `<p><b>v${MOD_VERSION} is installed, trusted and running.</b></p><p>While the Millennium Puzzlebox relic is active, the CPU will play your duel smarter: free Special Summons first, combo Spells before Tribute Summons, Enabler-first Normal Summons, Synchro over mindless Links, and no wasted duplicate Field Spells.</p><p>If you ever update and this popup does not appear, click <b>Trust</b> for this mod in the Mods menu — untrusted code does not run.</p>`);
+      api.dialog?.('Millennium Puzzlebox Smart', `<p><b>v${MOD_VERSION} is installed, trusted and running.</b></p><p>While the Millennium Puzzlebox relic is active, the CPU will play your duel smarter: free Special Summons first, combo Spells before Tribute Summons, Tribute Summons last, Enabler-first Normal Summons, Synchro over mindless Links, and no wasted duplicate Field Spells.</p><p>If you ever update and this popup does not appear, click <b>Trust</b> for this mod in the Mods menu — untrusted code does not run.</p>`);
     }
   } catch {}
   return true;
