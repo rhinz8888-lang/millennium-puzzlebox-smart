@@ -33,7 +33,7 @@ const SMART = {
 // -------------------------------------------------------------------------
 
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.18'; // keep in sync with mod.json
+const MOD_VERSION = '1.19'; // keep in sync with mod.json
 
 // ---- Game-state diagnostic log -------------------------------------------
 // Ring buffer (max 400 lines) of one JSON line per Puzzlebox auto() call:
@@ -82,6 +82,15 @@ export function summarizeSnap(snap) {
     };
   };
   return {turn: snap.turn, phase: snap.phase, lp: snap.lp, p0: side(0), p1: side(1), finished: snap.finished};
+}
+// Last lines of the log as escaped HTML for api.dialog (screenshot-readable,
+// unlike the WebView download which may be dropped silently).
+export function formatLogForDialog(lines, maxLines = 25, maxChars = 3500) {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const tail = (Array.isArray(lines) ? lines : []).slice(-maxLines).map(esc);
+  let text = tail.join('\n');
+  if (text.length > maxChars) text = '…(truncated)\n' + text.slice(-maxChars);
+  return `<pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:60vh;overflow:auto">${text}</pre>`;
 }
 export function summarizePrompt(m, promptSelects, choices) {
   return {
@@ -548,10 +557,43 @@ export default async function main(api) {
       if (SMART.logState) { try { snapForLog = this.snapshot?.(); } catch {} }
       const logEntry = extra => logSmart({v: MOD_VERSION, snap: summarizeSnap(snapForLog),
         prompt: summarizePrompt(m, promptSelects, choices), decision, ...extra});
+      // Stuck-prompt guard (all paths): same prompt + same decision three
+      // times in a row means the engine is rejecting it and re-asking.
+      // Force a different pick, flush/download the log, and show it in a
+      // dialog so it can be screenshot even if downloads are dropped.
+      const applyStuckGuard = finalDecision => {
+        try {
+          const sig = [m.type, m.player, m.code,
+            promptSelects.map(c => [c?.code, c?.sequence, c?.location].join(':')).join(','),
+            JSON.stringify(finalDecision)].join('|');
+          if (sig === stuckSig) stuckCount++; else { stuckSig = sig; stuckCount = 1; }
+          if (stuckCount >= 3) {
+            const alt = stuckAlternative(finalDecision, promptSelects, choices);
+            if (alt) {
+              stuckSig = ''; stuckCount = 0;
+              logEntry({path: 'stuck-forced', before: finalDecision, final: alt});
+              flushSmartLog();
+              try { api.dialog?.('Puzzlebox Smart — stuck prompt log', formatLogForDialog(smartLog)); } catch {}
+              if (SMART.logDownloadOnStuck) downloadSmartLog();
+              try { api.toast('Puzzlebox Smart: stuck prompt detected — log shown/downloaded'); } catch {}
+              return {decision: alt, forced: true};
+            }
+          }
+        } catch {}
+        return {decision: finalDecision, forced: false};
+      };
       // Idle prompts, material picks, and chain prompts with an activation
       // available (e.g. Amazoness Dramatic Rescue bouncing a monster).
-      if (!isIdle && !isMaterialPick && !hasActivateChoice) { logEntry({path: 'early:not-idle/material/activate', final: decision}); return decision; }
-      if (!choices?.length && !isMaterialPick) { logEntry({path: 'early:no-choices', final: decision}); return decision; }
+      if (!isIdle && !isMaterialPick && !hasActivateChoice) {
+        const g = applyStuckGuard(decision);
+        logEntry({path: 'early:not-idle/material/activate', stuckForced: g.forced, final: g.decision});
+        return g.decision;
+      }
+      if (!choices?.length && !isMaterialPick) {
+        const g = applyStuckGuard(decision);
+        logEntry({path: 'early:no-choices', stuckForced: g.forced, final: g.decision});
+        return g.decision;
+      }
       let handCodes = [];
       let field = {own: 0, enemy: 0, ownCodes: [], enemyCodes: [], enemyLp: 0, activeSpellCodes: [], enemySpellCodes: [], seenFieldSpellCodes: []};
       try {
@@ -578,29 +620,9 @@ export default async function main(api) {
       if (smart && SMART.debug) {
         try { api.toast('Puzzlebox Smart: override'); } catch {}
       }
-      let finalDecision = smart || decision;
-      let stuckForced = false;
-      // Stuck-prompt guard: same prompt + same decision three times in a row
-      // means the engine is rejecting it and re-asking (e.g. a discard pick
-      // for a Special Summon). Force a different pick so the duel advances.
-      try {
-        const sig = [m.type, m.player, m.code,
-          promptSelects.map(c => [c?.code, c?.sequence, c?.location].join(':')).join(','),
-          JSON.stringify(finalDecision)].join('|');
-        if (sig === stuckSig) stuckCount++; else { stuckSig = sig; stuckCount = 1; }
-        if (stuckCount >= 3) {
-          const alt = stuckAlternative(finalDecision, promptSelects, choices);
-          if (alt) { stuckSig = ''; stuckCount = 0; finalDecision = alt; stuckForced = true; }
-        }
-      } catch {}
-      logEntry({path: 'smart', smart: smart || null, stuckCount, stuckForced, final: finalDecision});
-      if (stuckForced) {
-        flushSmartLog();
-        if (SMART.logDownloadOnStuck && downloadSmartLog()) {
-          try { api.toast('Puzzlebox Smart: stuck prompt detected — puzzlebox-smart-log.txt downloaded'); } catch {}
-        }
-      }
-      return finalDecision;
+      const guarded = applyStuckGuard(smart || decision);
+      logEntry({path: 'smart', smart: smart || null, stuckCount, stuckForced: guarded.forced, final: guarded.decision});
+      return guarded.decision;
     } catch { return decision; }
   };
   MobileDuel.prototype.auto.__smartPuzzlebox = true;

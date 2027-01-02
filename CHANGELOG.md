@@ -1,5 +1,13 @@
 # Millennium Puzzlebox (Smart CPU) — Changelog
 
+## 1.19
+- Diagnostics: when the stuck-prompt guard fires, the log now also shows
+  in a dialog (last 25 lines, screenshot-readable) — the WebView
+  download can be dropped silently, so the dialog is the reliable way
+  to capture it. The guard was also refactored into `applyStuckGuard`
+  and now covers the early-return prompt paths, which previously
+  bypassed it entirely.
+
 ## 1.18
 - Diagnostics: added a game-state log (`logState`, on by default). Every
   Puzzlebox `auto()` call appends one JSON line — timestamp, prompt
