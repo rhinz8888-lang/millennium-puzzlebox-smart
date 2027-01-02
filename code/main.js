@@ -33,8 +33,16 @@ const SMART = {
 };
 // -------------------------------------------------------------------------
 
+const SMART_ENABLED_KEY = 'millennium-puzzlebox-smart-enabled';
+let SMART_ENABLED = SMART.enabled;
+let smartToggleObserver = null;
+try {
+  const saved = localStorage.getItem(SMART_ENABLED_KEY);
+  if (saved === 'true' || saved === 'false') SMART_ENABLED = saved === 'true';
+} catch {}
+
 const PUZZLEBOX = 'cursed_millennium_puzzlebox';
-const MOD_VERSION = '1.24'; // keep in sync with mod.json
+const MOD_VERSION = '1.25'; // keep in sync with mod.json
 
 // ---- Game-state diagnostic log -------------------------------------------
 // Ring buffer (max 400 lines) of one JSON line per Puzzlebox auto() call:
@@ -193,7 +201,7 @@ const LOC_MZONE = 4; // LOCATION_MZONE in duel prompts
 // Same-name hand swaps keep the group legal by construction; rule 2 keeps
 // the material count/rating identical, which is what Link Summons check.
 export function preferHandMaterials(decision, promptSelects, cardData = new Map()) {
-  if (!SMART.enabled || !Array.isArray(promptSelects) || !promptSelects.length) return null;
+  if (!SMART_ENABLED || !Array.isArray(promptSelects) || !promptSelects.length) return null;
   const isExtraType = c => /link|xyz|synchro|fusion/i.test(typeOf(cardData, c?.code));
   const isTuner = c => /tuner/i.test(typeOf(cardData, c?.code));
   const ratingOf = c => /link/i.test(typeOf(cardData, c?.code)) ? Math.max(1, levelOf(cardData, c.code)) : 1;
@@ -259,7 +267,7 @@ export function floatScore(code, cardData) {
 // (e.g. Harpie Lady Elegance searches when destroyed) instead of wasting a
 // dead card. Only applies when every selected card is your own Spell/Trap.
 export function preferFloaterDestroy(decision, promptSelects, cardData) {
-  if (!SMART.enabled || !Array.isArray(promptSelects) || !promptSelects.length) return null;
+  if (!SMART_ENABLED || !Array.isArray(promptSelects) || !promptSelects.length) return null;
   const key = Array.isArray(decision?.indicies) ? 'indicies' : Array.isArray(decision?.indices) ? 'indices' : null;
   if (!key || !decision[key].length) return null;
   const ownSz = c => c && c.location === LOC_SZONE && c.controller !== 1;
@@ -286,7 +294,7 @@ export function preferFloaterDestroy(decision, promptSelects, cardData) {
 }
 
 export function smartDecision(decision, choices, cardData, handCodes = [], field = {own: 0, enemy: 0}, promptSelects = []) {
-  if (!SMART.enabled) return null;
+  if (!SMART_ENABLED) return null;
   const materialSwap = preferHandMaterials(decision, promptSelects, cardData);
   if (materialSwap) return materialSwap;
   const floaterSwap = preferFloaterDestroy(decision, promptSelects, cardData);
@@ -567,6 +575,46 @@ export default async function main(api) {
       return !!run && run.challenge_level !== -1 && (run.artifacts || []).includes(PUZZLEBOX);
     } catch { return false; }
   };
+  const syncSmartToggle = () => {
+    try {
+      const base = document.querySelector('.duel .duel-tools.duel-tools-right > .autobattle-button[data-do="toggle-autobattle"]');
+      const old = document.querySelector('.duel .puzzlebox-smart-toggle');
+      if (!base || !puzzleboxActive()) { old?.remove(); return; }
+      const button = old || base.cloneNode(false);
+      if (!old) {
+        button.removeAttribute('data-do');
+        button.disabled = false;
+        button.classList.remove('autobattle-button');
+        button.classList.add('puzzlebox-smart-toggle');
+        button.setAttribute('data-puzzlebox-smart-toggle', '');
+        button.textContent = 'Smart';
+        button.style.width = 'auto';
+        button.style.minWidth = 'clamp(34px, 6.4vmin, 46px)';
+        button.style.padding = '0 4px';
+        button.style.fontSize = 'clamp(10px, 1.9vmin, 14px)';
+        button.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          SMART_ENABLED = !SMART_ENABLED;
+          try { localStorage.setItem(SMART_ENABLED_KEY, String(SMART_ENABLED)); } catch {}
+          syncSmartToggle();
+          try { api.toast(`Puzzlebox Smart: ${SMART_ENABLED ? 'On' : 'Off'}`); } catch {}
+        });
+        base.insertAdjacentElement('afterend', button);
+      }
+      button.setAttribute('aria-pressed', String(SMART_ENABLED));
+      button.setAttribute('aria-label', `Puzzlebox Smart ${SMART_ENABLED ? 'on' : 'off'}; click to turn ${SMART_ENABLED ? 'off' : 'on'}`);
+      button.title = `Puzzlebox Smart: ${SMART_ENABLED ? 'On' : 'Off'}`;
+      button.style.borderColor = SMART_ENABLED ? '#bcdff6' : '';
+      button.style.color = SMART_ENABLED ? '#bcdff6' : '';
+      button.style.opacity = SMART_ENABLED ? '1' : '0.75';
+    } catch {}
+  };
+  if (!smartToggleObserver && typeof MutationObserver === 'function' && document.body) {
+    smartToggleObserver = new MutationObserver(syncSmartToggle);
+    smartToggleObserver.observe(document.body, {childList: true, subtree: true});
+  }
+  syncSmartToggle();
   const cardData = () => {
     try {
       const map = new Map();
@@ -580,7 +628,7 @@ export default async function main(api) {
   MobileDuel.prototype.auto = function (m = this.pending) {
     const decision = originalAuto.call(this, m);
     try {
-      if (!m || m.player !== 0 || !puzzleboxActive()) return decision;
+      if (!m || m.player !== 0 || !puzzleboxActive() || !SMART_ENABLED) return decision;
       const promptSelects = m.selects || m.select_cards || m.cards || [];
       const isIdle = Array.isArray(m.summons) || Array.isArray(m.special_summons);
       const isMaterialPick = Array.isArray(decision?.indicies) || Array.isArray(decision?.indices)

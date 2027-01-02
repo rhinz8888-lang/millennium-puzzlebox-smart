@@ -2,7 +2,7 @@
   "format": 1,
   "id": "millennium-puzzlebox-smart",
   "name": "Millennium Puzzlebox (Smart CPU)",
-  "version": "1.24",
+  "version": "1.25",
   "author": "rhinz8888-lang",
   "description": "Overrides the Millennium Puzzlebox relic (cursed_millennium_puzzlebox) so the CPU playing your duel prioritizes Special Summons and combo Normal Summons. Only affects player 0 while the Puzzlebox relic is active.",
   "separateSave": false,
@@ -10,6 +10,13 @@
   "loadAfter": [],
   "updateUrl": "https://github.com/rhinz8888-lang/millennium-puzzlebox-smart",
   "changelog": [
+    {
+      "version": "1.25",
+      "date": "2027-01-02",
+      "notes": [
+        "Add an in-duel Smart toggle beside the base Auto button. It turns Puzzlebox Smart decisions on or off and remembers the choice between duels."
+      ]
+    },
     {
       "version": "1.24",
       "date": "2027-01-02",

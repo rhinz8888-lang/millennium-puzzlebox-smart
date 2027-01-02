@@ -1,3 +1,6 @@
+## 1.25
+- Add an in-duel Smart toggle beside the base Auto button. It turns Puzzlebox Smart decisions on or off and remembers the choice between duels.
+
 ## 1.24
 - Take an available direct attack with the strongest remaining monster instead of ending the Battle Phase early.
 
@@ -188,6 +191,7 @@
   (`cursed_millennium_puzzlebox`) for player 0 only: prioritizes Special
   Summons when offered, and re-picks Normal Summons by combo score
   (search/draw/Special Summon enablers, Tuner + partner, disruption, ATK).
+
 
 
 

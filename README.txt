@@ -19,7 +19,8 @@ Overrides the base game's Millennium Puzzlebox relic
   5. only makes Link/Xyz/Synchro/Fusion Summons that actually gain
      advantage (combo score, lethal, or a real ATK jump) -- otherwise it
      keeps its board and Normal Summons / attacks instead.
-See CHANGELOG.md for version history (current: 1.24).
+See CHANGELOG.md for version history (current: 1.25).
+During duels with the Puzzlebox relic, click the Smart button next to Auto to turn the mod's decisions on or off. The choice is remembered between duels.
 Diagnostics: if a duel freezes/repeats a prompt, a log dialog pops up
 (screenshot it) and puzzlebox-smart-log.txt downloads (also in
 localStorage key millennium-puzzlebox-smart-log) — send either when
@@ -31,6 +32,7 @@ Easy edits: the SMART settings block at the top of code/main.js
 (enabled, specialSummonFirst, specialBeforeActivate, comboNormalSummon).
 Rezip after editing with rezip-millennium-puzzlebox-smart.bat, then
 reinstall the zip from the Mods menu.
+
 
 
 
